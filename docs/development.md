@@ -1,0 +1,92 @@
+# Development
+
+How to set up, build and test Desktop Toolkits locally.
+
+## Prerequisites
+
+| Tool                                   | Version                                     | Notes                                                                                                  |
+| -------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Rust (via [rustup](https://rustup.rs)) | pinned in `rust-toolchain.toml`             | rustup installs the pinned toolchain and components on first use. Tauri 2.13 needs Rust 1.92 or newer. |
+| Node.js                                | 22.20 or newer                              | CI uses Node 24.                                                                                       |
+| pnpm                                   | pinned in `package.json` (`packageManager`) | Enable with `corepack enable`.                                                                         |
+
+Platform packages, from the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/):
+
+- **Windows:** Microsoft C++ Build Tools and the WebView2 runtime (preinstalled on Windows 11).
+- **macOS:** Xcode Command Line Tools (`xcode-select --install`).
+- **Linux (Debian/Ubuntu):**
+
+  ```bash
+  sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+    libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+  ```
+
+## First run
+
+```bash
+pnpm install
+pnpm tauri dev
+```
+
+`pnpm tauri dev` starts the Vite dev server on port 1420 and opens the app window. The port is
+fixed; if it is taken, stop the process holding it rather than changing the port.
+
+## Commands
+
+| Command                                | What it does                                                 |
+| -------------------------------------- | ------------------------------------------------------------ |
+| `pnpm tauri dev`                       | Run the app with hot reload                                  |
+| `pnpm tauri build --debug --no-bundle` | Build a debug app binary into `target/debug/`                |
+| `pnpm lint`                            | ESLint                                                       |
+| `pnpm format` / `pnpm format:check`    | Prettier write / check                                       |
+| `pnpm typecheck`                       | TypeScript, app and config files                             |
+| `pnpm test`                            | Vitest unit and component tests                              |
+| `pnpm test:coverage`                   | Vitest with a coverage report in `coverage/` (no thresholds) |
+| `pnpm rust:fmt`                        | `cargo fmt --all --check`                                    |
+| `pnpm rust:lint`                       | Clippy on the whole workspace, warnings denied               |
+| `pnpm rust:test`                       | `cargo test --workspace`                                     |
+| `pnpm spec:validate`                   | Validate OpenSpec changes and specs strictly                 |
+| `pnpm design:contrast`                 | Check WCAG contrast of the colour tokens in both themes      |
+
+Clippy denies `unwrap()` and `expect()` outside tests (`Cargo.toml` `[workspace.lints]`,
+`clippy.toml`).
+
+## Layout
+
+| Path                       | Contents                                                             |
+| -------------------------- | -------------------------------------------------------------------- |
+| `src/`                     | React frontend (TypeScript, Tailwind CSS 4, shadcn/ui)               |
+| `src/components/ui/`       | shadcn/ui components, added with `pnpm dlx shadcn@latest add <name>` |
+| `src/test/setup.ts`        | Vitest setup: jest-dom matchers, Tauri IPC mock reset                |
+| `src-tauri/`               | Tauri app crate (`desktop-toolkits`)                                 |
+| `Cargo.toml`               | Rust workspace root; build output goes to `target/`                  |
+| `.github/workflows/ci.yml` | CI                                                                   |
+| `plans/`                   | Execution plans                                                      |
+| `openspec/`                | Behaviour specs and change proposals (OpenSpec)                      |
+| `.principles/`             | Coding principles; see `AGENTS.md`                                   |
+
+The `@/` import alias points at `src/` and is configured in both `tsconfig.json` and
+`vite.config.ts`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pull requests and on pushes to `main`:
+
+- `lint` (Linux): Prettier, ESLint, TypeScript, OpenSpec validation, colour contrast, rustfmt, Clippy.
+- `unit (windows)`, `unit (macos)`, `unit (linux)`: Rust tests and Vitest with coverage.
+  Coverage is uploaded as an artifact; there is no threshold.
+
+Shared setup lives in `.github/actions/setup-toolchains/`. Third-party actions are pinned to
+commit SHAs, with the release tag in a comment.
+
+## Versions at scaffold time
+
+Scaffolded on 2026-12-13 with `create-tauri-app` 4.7.5 (`react-ts` template): Tauri 2.13.1,
+React 19, TypeScript 6.0, Vite 8, Tailwind CSS 4.3, shadcn CLI 4.24 (Radix base), Vitest 5.1,
+ESLint 10.
+
+## OpenSpec
+
+OpenSpec is a pinned dev dependency, so `pnpm exec openspec <command>` works without a global
+install. It sends anonymous telemetry outside CI; set `OPENSPEC_TELEMETRY=0` to turn it off.
+The workflow skills it generated live in `.agents/skills/` and `.claude/skills/`.

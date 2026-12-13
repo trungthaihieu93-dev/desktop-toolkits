@@ -1,0 +1,19 @@
+schema: spec-driven
+skillsScope: project
+
+# Constraints that guide OpenSpec artifacts. Discoverable facts stay out.
+context: |
+  Desktop Toolkits is a public desktop app for Windows, macOS and Linux with a tool catalogue
+  grouped by category. Every behaviour must hold on all three operating systems.
+  Media work uses the FFmpeg executable bundled with the app, never one found elsewhere on the system.
+  Coding principles live in .principles/. The design system and screen designs live in .design/.
+  OpenSpec owns behaviour (specs and change proposals). Execution plans, with steps and
+  verification commands, live in plans/; a change's tasks.md points to the plan phase that
+  executes it instead of repeating its steps.
+
+rules:
+  specs:
+    - State data-safety behaviour (never overwrite, delete or truncate a user's file without confirmation) as requirements with scenarios.
+    - Describe user-visible behaviour only; no library, crate or function names.
+  tasks:
+    - Start each task group with the plans/ phase file that executes it.

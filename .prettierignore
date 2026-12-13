@@ -1,0 +1,8 @@
+dist
+coverage
+target
+pnpm-lock.yaml
+src-tauri/gen
+plans
+.agents
+.claude
