@@ -49,7 +49,8 @@ if has -filters silencedetect; then pass "filter silencedetect"; else fail "miss
 case "$(uname -s)" in
   Linux) tool=ldd ;;
   Darwin) tool=otool ;;
-  *) tool=objdump ;;
+  # llvm-objdump reads both x64 and arm64 Windows executables; GNU objdump may not.
+  *) if command -v llvm-objdump >/dev/null 2>&1; then tool=llvm-objdump; else tool=objdump; fi ;;
 esac
 if ! command -v "$tool" >/dev/null 2>&1; then
   fail "cannot inspect linked libraries: $tool is not installed"
@@ -64,8 +65,8 @@ case "$(uname -s)" in
     extra="$(otool -L "$BIN" | tail -n +2 | awk '{print $1}' \
       | grep -vE '^/usr/lib/libSystem\.B\.dylib$|^/System/Library/Frameworks/' || true)"
     ;;
-  MINGW* | MSYS* | CYGWIN*)
-    extra="$(objdump -p "$BIN" | awk '/DLL Name:/ {print tolower($3)}' \
+  MINGW* | CLANG* | UCRT* | MSYS* | CYGWIN*)
+    extra="$("$tool" -p "$BIN" | awk '/DLL Name:/ {print tolower($3)}' \
       | grep -vE '^(kernel32|user32|advapi32|bcrypt|shell32|ole32|ws2_32|msvcrt|ucrtbase|api-ms-win-[a-z0-9-]+)\.dll$' || true)"
     ;;
   *)

@@ -78,6 +78,11 @@ case "$TARGET" in
   x86_64-pc-windows-msvc | aarch64-pc-windows-msvc)
     # Link the MinGW runtime statically, so the executable needs only Windows system DLLs.
     flags+=(--target-os=mingw32 "--extra-ldflags=-static" "--pkg-config-flags=--static")
+    # MSYS2's CLANGARM64 environment has clang and no gcc, configure's default compiler.
+    if [ "$TARGET" = aarch64-pc-windows-msvc ]; then
+      flags+=(--cc=clang)
+      export CC=clang
+    fi
     exe=".exe"
     ;;
   *)
