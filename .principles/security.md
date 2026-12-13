@@ -14,7 +14,8 @@
 - Grant the narrowest capability that works, list capabilities explicitly in
   `tauri.conf.json`, and never grant shell or wildcard file-system permissions.
 - Keep the CSP at `'self'` plus only what a feature needs (for example `media-src` for the asset
-  protocol). Nothing is loaded from the network.
+  protocol). Nothing is loaded from the network. Code that injects `<style>` elements takes the
+  page's nonce from `src/lib/style-nonce.ts`; never add `'unsafe-inline'` to the release CSP.
 - On Linux, Tauri's media plugin reads media files directly and is not limited by the asset
   protocol scope. This is a known platform difference, not a reason to widen scopes elsewhere.
 

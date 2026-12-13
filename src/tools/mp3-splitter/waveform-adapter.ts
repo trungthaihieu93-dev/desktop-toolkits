@@ -3,6 +3,7 @@
 // Component tests replace this module with a test double.
 import WaveSurfer from "wavesurfer.js";
 import RegionsPlugin, { type Region } from "wavesurfer.js/plugins/regions";
+import { styleNonce } from "@/lib/style-nonce";
 
 export interface WaveformMarker {
   id: string;
@@ -97,6 +98,8 @@ export function createWaveform(
     dragToSeek: false,
     autoScroll: true,
     plugins: [regions],
+    // wavesurfer's shadow-root stylesheet needs the page's style nonce under the release CSP.
+    cspNonce: styleNonce(),
     ...themeColors(),
   });
 
@@ -121,6 +124,16 @@ export function createWaveform(
   scheme.addEventListener("change", onScheme);
 
   let highlight: Region | null = null;
+
+  // wavesurfer throws on zoom until its audio data exists, so a zoom asked for earlier waits for
+  // the decode event.
+  let decoded = false;
+  let pendingZoom: number | null = null;
+  ws.on("decode", () => {
+    decoded = true;
+    if (pendingZoom !== null) ws.zoom(pendingZoom);
+    pendingZoom = null;
+  });
 
   return {
     setMarkers(markers, selectedId) {
@@ -154,7 +167,10 @@ export function createWaveform(
     playPause: () => void ws.playPause(),
     playRange: (start, end) => void ws.play(start, end),
     seek: (secs) => ws.setTime(secs),
-    zoom: (pxPerSec) => ws.zoom(pxPerSec),
+    zoom(pxPerSec) {
+      if (decoded) ws.zoom(pxPerSec);
+      else pendingZoom = pxPerSec;
+    },
     currentTime: () => ws.getCurrentTime(),
     destroy() {
       scheme.removeEventListener("change", onScheme);

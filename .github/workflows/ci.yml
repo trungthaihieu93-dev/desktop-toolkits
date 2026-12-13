@@ -17,6 +17,8 @@ env:
   CARGO_TERM_COLOR: always
   OPENSPEC_TELEMETRY: "0"
 
+# Required checks for branch protection: lint, unit (windows), unit (macos), unit (linux),
+# e2e (windows), e2e (linux). The arm64 unit jobs and e2e (macos) report without blocking.
 jobs:
   lint:
     name: lint
@@ -40,20 +42,116 @@ jobs:
         include:
           - name: windows
             os: windows-latest
+            rust-coverage: true
+            blocking: true
           - name: macos
             os: macos-latest
+            rust-coverage: true
+            blocking: true
           - name: linux
             os: ubuntu-22.04
+            rust-coverage: true
+            blocking: true
+          # cargo-llvm-cov does not support Windows on arm64, so the arm64 jobs run plain tests.
+          - name: windows-arm64
+            os: windows-11-arm
+            rust-coverage: false
+            blocking: false
+          - name: linux-arm64
+            os: ubuntu-22.04-arm
+            rust-coverage: false
+            blocking: false
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ !matrix.blocking }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-toolchains
-      - run: pnpm rust:test
-      - run: pnpm test:coverage
-      - name: Upload frontend coverage
+
+      - name: Install cargo-llvm-cov
+        if: matrix.rust-coverage
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-llvm-cov
+
+      - name: Rust tests with coverage
+        if: matrix.rust-coverage
+        shell: bash
+        run: |
+          mkdir -p target/coverage-rust
+          cargo llvm-cov --workspace --locked --no-report
+          cargo llvm-cov report --lcov --output-path target/coverage-rust/lcov.info
+          cargo llvm-cov report --json --summary-only --output-path target/coverage-rust/summary.json
+
+      - name: Rust tests
+        if: ${{ !matrix.rust-coverage }}
+        run: pnpm rust:test
+
+      - name: Frontend tests with coverage
+        run: pnpm test:coverage
+
+      - name: Coverage summary
+        if: always()
+        shell: bash
+        run: |
+          args=(--frontend coverage/coverage-summary.json)
+          if [ "${{ matrix.rust-coverage }}" = "true" ]; then
+            args+=(--rust target/coverage-rust/summary.json)
+          fi
+          node scripts/ci/coverage-summary.mjs "${args[@]}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-frontend-${{ matrix.name }}
-          path: coverage/
+          name: coverage-${{ matrix.name }}
+          path: |
+            coverage/
+            target/coverage-rust/
+          if-no-files-found: ignore
+
+  e2e:
+    name: e2e (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            blocking: true
+          - name: linux
+            os: ubuntu-22.04
+            blocking: true
+          # macOS end-to-end support in the WebDriver service is new; it reports without blocking.
+          - name: macos
+            os: macos-latest
+            blocking: false
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ !matrix.blocking }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-toolchains
+
+      # A virtual display for the window, and GStreamer's audio elements for WebKitGTK playback.
+      - name: Install Linux packages for end-to-end tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y xvfb gstreamer1.0-plugins-good
+
+      - name: Build the app with the WebDriver server
+        run: pnpm build:e2e
+
+      - name: Run the end-to-end tests
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a pnpm test:e2e
+          else
+            pnpm test:e2e
+          fi
+
+      - name: Upload logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-logs-${{ matrix.name }}
+          path: e2e/logs/
           if-no-files-found: ignore

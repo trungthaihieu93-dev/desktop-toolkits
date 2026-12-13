@@ -26,7 +26,7 @@ Steps and verification commands are in
 ## 4. Splitter screen (phase-07-mp3-splitter-ui.md)
 
 - [x] 4.1 Open by dialog and drop, including the several-files message and replace confirmation; verify with component tests
-- [ ] 4.2 Waveform, playback preview, zoom and scroll; verify with component tests and the two-hour manual check
+- [x] 4.2 Waveform, playback preview, zoom and scroll; verify with component tests and the two-hour check (`e2e/specs/splitter-long.spec.ts`)
 - [x] 4.3 Manual, silence and interval modes with suggestion review and replace confirmation; verify with reducer and component tests
 - [x] 4.4 Segment list, template preview, output folder, precision notice; verify with component tests
 - [x] 4.5 Run flow: conflicts, progress, cancel, summary and error messages; verify with component tests using mocked IPC
@@ -34,7 +34,7 @@ Steps and verification commands are in
 
 ## 5. End-to-end proof (phase-08-e2e-and-ci.md)
 
-- [ ] 5.1 Manual, silence and interval splits, cancel, conflict prompt and error cases on the real app; verify with the splitter E2E specs on Windows and Linux
+- [ ] 5.1 Manual, silence and interval splits, cancel, conflict prompt and error cases on the real app; verify with the splitter E2E specs on Windows and Linux (passing on Windows; Linux waits for the first CI run)
 
 ## Workflow follow-up
 

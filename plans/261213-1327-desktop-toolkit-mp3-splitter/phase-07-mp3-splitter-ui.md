@@ -107,7 +107,7 @@ cancel, conflict handling and errors.
 - [x] Specific message for every error code
 - [x] Keyboard access and accessible names for every control
 - [x] Component tests for every file, including the drop path
-- [ ] Long-file manual test recorded with timings (moved to the phase 8 end-to-end run, which drives the real app safely; synthetic keystrokes were abandoned because they can reach other windows)
+- [x] Long-file test recorded with timings, run as `e2e/specs/splitter-long.spec.ts` on the real app (synthetic keystrokes were abandoned because they can reach other windows). Windows, debug build, two-hour 128 kb/s file: details 1.5 s, waveform 4.8 s, zoom in twice, seek by click and fit all respond, 20-part split 3.9 s.
 
 ## Verification
 

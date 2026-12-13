@@ -30,3 +30,4 @@ lcov.info
 *.njsproj
 *.sln
 *.sw?
+e2e/logs

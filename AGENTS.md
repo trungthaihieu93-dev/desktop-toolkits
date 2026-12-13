@@ -41,6 +41,7 @@ Prerequisites and details: `docs/development.md`.
 | `pnpm test`, `pnpm test:coverage`                   | Vitest                                           |
 | `pnpm rust:fmt`, `pnpm rust:lint`, `pnpm rust:test` | Rust checks                                      |
 | `pnpm spec:validate`                                | Validate all OpenSpec changes and specs strictly |
+| `pnpm build:e2e`, then `pnpm test:e2e`              | End-to-end tests against the real app            |
 
 Before finishing a change, run all of the checks above that touch what you changed.
 

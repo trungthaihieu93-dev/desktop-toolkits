@@ -1,7 +1,7 @@
 ---
 phase: 8
 title: "Phase 8: E2E and CI"
-status: todo
+status: in-progress
 priority: P1
 effort: "3d"
 dependencies: [7]
@@ -109,17 +109,54 @@ once the tests prove the specified behaviour.
 
 ## Todo
 
-- [ ] `e2e` feature, config overlay, capability file, Vite mode and conditional import
-- [ ] Release-style build proven free of test code (see Verification)
-- [ ] `wdio.conf.ts` and helpers
-- [ ] Shell spec and five splitter specs green on Windows and Linux
-- [ ] macOS E2E running and reporting
-- [ ] CI jobs named as listed, gating as decided, logs and screenshots on failure
-- [ ] arm64 unit jobs reporting
-- [ ] Coverage artefacts and job summary for Rust and frontend, no thresholds
-- [ ] Ten-run pass rates recorded per system
-- [ ] Every spec scenario mapped to a test; both changes archived; `spec:validate` green
-- [ ] `docs/development.md` updated; required-checks list handed to the user
+- [x] `e2e` feature, config overlay, capability, Vite mode and conditional import
+- [x] Release-style build proven free of test code (see Verification)
+- [x] `wdio.conf.ts` and helpers
+- [ ] Shell spec and splitter specs green on Windows and Linux (Windows: 14 of 14 tests in 7 spec files pass; Linux waits for the first CI run)
+- [ ] macOS E2E running and reporting (job written; waits for the first CI run)
+- [x] CI jobs named as listed, gating as decided, logs and screenshots on failure (actionlint clean; not yet run on GitHub)
+- [x] arm64 unit jobs written, non-blocking (not yet run on GitHub)
+- [x] Coverage artefacts and job summary for Rust and frontend, no thresholds (summary script checked on sample reports)
+- [ ] Ten-run pass rates recorded per system (needs the GitHub repository)
+- [ ] Every spec scenario mapped to a test; both changes archived; `spec:validate` green (mapping in `plans/reports/scenario-test-map.md`; archive waits for Linux E2E and the six-target FFmpeg build)
+- [x] `docs/development.md` updated; required-checks list handed to the user
+
+## Implementation Notes
+
+Deviations from the requirements above, each forced by what was found:
+
+- **WebDriver packages.** The stable 1.5.1 crates pull GTK crates that downgrade Tauri to
+  2.11.6 and break the build. Used the 2.0 prereleases instead, pinned exactly:
+  `@wdio/tauri-service@2.0.0-next.2`, `@wdio/tauri-plugin@2.0.0-next.1`, crates
+  `tauri-plugin-wdio` and `tauri-plugin-wdio-webdriver` `=2.0.0-next.1`. The Tauri lockfile entries
+  were restored to 2.13.1; the lockfile diff only adds packages.
+- **Capability.** Declared inline in `src-tauri/tauri.e2e.conf.json` rather than in a
+  `capabilities-e2e/` file; `--config` replaced the capability list as hoped, so the fallback in
+  the risk section was not needed.
+- **Vite mode.** `src/main.tsx` checks `import.meta.env.MODE === "e2e"` directly; no `.env.e2e`
+  file (and none of the dotenv-style names the repository's tooling guards).
+- **pnpm build scripts.** `pnpm-workspace.yaml` allows `esbuild`'s install script and denies the
+  unused `edgedriver` and `geckodriver` downloads.
+
+Real bugs the end-to-end run found, which unit tests could not:
+
+- Opening any MP3 blanked the window: an effect zoomed the waveform before wavesurfer had
+  decoded its data, and wavesurfer throws. The adapter now holds the zoom until the `decode`
+  event (`waveform-adapter.test.ts`).
+- The release CSP blocked wavesurfer's shadow-root stylesheet (the waveform overlapped the
+  transport and panels) and Radix's scroll-lock style. The dev CSP allows inline styles, so it
+  never showed in development. Fixed with Tauri's style nonce (`src/lib/style-nonce.ts`); the
+  test build records CSP violations and the specs assert there are none.
+- The interval spec expected 3 files from a 30.04 s file every 10 s; the app correctly made 4
+  (the 0.05 s remainder is its own part, as the spec's scenario says). The test now uses 12 s.
+
+Test harness findings: a reload inside `browser.execute` never returns, so `openSplitter`
+schedules it; the embedded driver cannot click into a shadow root, so `clickWaveformAt` dispatches
+on wavesurfer's element; bare `*=text` selectors match links only, which had made the
+"waveform built" wait pass vacuously.
+
+Windows timings, debug build, two-hour 128 kb/s file: details 1.5 s, waveform 4.8 s, 20-part
+split 3.9 s. Full suite: 46 s.
 
 ## Verification
 
