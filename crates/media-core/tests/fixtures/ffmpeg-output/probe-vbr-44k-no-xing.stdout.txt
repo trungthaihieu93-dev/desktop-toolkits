@@ -1,0 +1,3 @@
+;FFMETADATA1
+title=VBR without header
+encoder=Lavf63.16.100

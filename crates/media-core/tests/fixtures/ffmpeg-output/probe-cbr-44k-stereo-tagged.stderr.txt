@@ -1,0 +1,24 @@
+Input #0, mp3, from 'cbr-44k-stereo-tagged.mp3':
+  Metadata:
+    title           : Harbour Session
+    artist          : Night Owls
+    album           : Live at the Harbour
+    encoder         : Lavf63.16.100
+  Duration: 00:00:08.00, start: 0.025056, bitrate: 129 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 44100 Hz, stereo, fltp, 128 kb/s, start 0.025057
+    Metadata:
+      encoder         : Lavc63.24
+  Stream #0:1: Video: png, rgb24(pc, gbr/unknown/unknown), 64x64 [SAR 1:1 DAR 1:1], 90k tbr, 90k tbn, start 0.025056 (attached pic)
+    Metadata:
+      title           : Album cover
+      comment         : Cover (front)
+Stream mapping:
+Output #0, ffmetadata, to 'pipe:':
+  Metadata:
+    title           : Harbour Session
+    artist          : Night Owls
+    album           : Live at the Harbour
+    encoder         : Lavf63.16.100
+[out#0/ffmetadata @ 0000019995c69340] video:0KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+[out#0/ffmetadata @ 0000019995c69340] Output file is empty, nothing was encoded
+size=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00    

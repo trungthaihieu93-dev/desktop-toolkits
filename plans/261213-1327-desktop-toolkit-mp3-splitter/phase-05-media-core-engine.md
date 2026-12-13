@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Phase 5: Media core engine"
-status: todo
+status: in-progress
 priority: P1
 effort: "5d"
 dependencies: [1, 2, 4]
@@ -121,16 +121,16 @@ through the FFmpeg binary, with progress, cancellation, and no way to damage a u
 
 ## Todo
 
-- [ ] MP3 and stderr fixtures committed with their generation script
-- [ ] Test support: independent frame parser and long-file builder
-- [ ] Runner with progress parsing, both cancel styles, kill on drop, no console window on Windows
-- [ ] Probe with exact duration and frame count; peaks; silence detection
-- [ ] Marker generators, frame snapping, plan validation
-- [ ] Naming template, single-component validation, case-insensitive uniqueness, source protection
-- [ ] Execution through temporary files with rename, conflict re-check, cleanup and outcome report
-- [ ] Unit tests for every pure function and parser
-- [ ] Integration tests green against the phase 4 binary on Windows, macOS and Linux
-- [ ] `MEDIA_CORE_FFMPEG` set in the CI `unit` jobs
+- [x] MP3 and stderr fixtures committed with their generation script
+- [x] Test support: independent frame parser and long-file builder
+- [x] Runner with progress parsing, both cancel styles, kill on drop, no console window on Windows
+- [x] Probe with exact duration and frame count; peaks; silence detection
+- [x] Marker generators, frame snapping, plan validation
+- [x] Naming template, single-component validation, case-insensitive uniqueness, source protection
+- [x] Execution through temporary files with rename, conflict re-check, cleanup and outcome report
+- [x] Unit tests for every pure function and parser
+- [ ] Integration tests green against the phase 4 binary on Windows, macOS and Linux (green on Windows against FFmpeg 9.1 full build; phase 4 binary and macOS/Linux pending)
+- [ ] `MEDIA_CORE_FFMPEG` set in the CI `unit` jobs (moved into phase 4's CI commit, which adds the fetch step it points at)
 
 ## Verification
 
@@ -189,3 +189,28 @@ an automated test.
 - **Bit-reservoir artefact.** The first frame of a segment can decode as a click or about
   26 ms of silence. This is inherent to stream copy and is stated in the spec and the UI;
   it is not a defect to fix in this plan.
+
+## Implementation notes (2026-12-13)
+
+Measured before building, with a throwaway frame parser and the FFmpeg 9.1 full build:
+
+- Input-side `-ss` with stream copy adds one frame of pre-roll per cut. Output-side `-ss`/`-to`
+  without `-copyts` drops a frame for files with a LAME header, because FFmpeg shifts timestamps
+  by the encoder delay and discards the first frame. Output-side cuts with `-copyts`, half a frame
+  before each boundary, are byte-identical.
+- Output-side seeking drops cover art, and FFmpeg cannot reopen a one-frame MP3, so cuts go into
+  the NUT container and a second pass adds tags and cover art.
+- The plan's "per-segment seeking is slow" signal fired: on an hour-long file one stream-copy pass
+  takes 1.6 s, per-segment cutting about 1.6 s per segment, the `segment` muxer 2.3 s for five
+  cuts. Execution therefore uses the pre-decided fallback: one `segment` muxer pass, then a tag
+  pass per file. Progress reports a `cutting` and a `finishing` stage.
+- Frame counts come from the `framecrc` muxer (one line per frame) rather than the `null` muxer.
+- `silencedetect` reports times on the decoded audio, which omits encoder delay and padding, so a
+  span within three frames of an edge counts as touching it.
+
+Phase 4 consequences: the minimal FFmpeg build must also enable the `framecrc` and `nut` muxers and
+the `nut` demuxer.
+
+Results on Windows: 46 unit and 26 integration tests pass. Hour-long CBR, VBR with header and VBR
+without header split into five segments in about 6 s each, byte-identical. Peaks for two hours of
+audio took 11.6 s and grew memory by 152 KiB (the decoded audio would be 112 MB).

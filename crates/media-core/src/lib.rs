@@ -1,0 +1,26 @@
+//! Media core for Desktop Toolkits: MP3 probing, waveform peaks, silence detection and lossless
+//! splitting, driven through an FFmpeg executable whose path the caller supplies.
+//!
+//! This crate has no Tauri dependency, so everything here is testable without the app.
+
+pub mod error;
+pub mod ffmpeg;
+pub mod markers;
+pub mod naming;
+pub mod peaks;
+pub mod probe;
+pub mod silence;
+pub mod split_exec;
+pub mod split_plan;
+
+pub use error::{MediaError, Result};
+pub use ffmpeg::Ffmpeg;
+pub use markers::{equal_part_markers, interval_markers};
+pub use peaks::{Peaks, compute_peaks};
+pub use probe::{AudioInfo, MpegVersion, Tags, probe};
+pub use silence::{SilenceOptions, SilenceSpan, detect_silence, markers_from_silence};
+pub use split_exec::{SplitOutcome, SplitProgress, SplitStage, SplitStatus, execute_split};
+pub use split_plan::{PlannedSegment, SplitPlan, build_plan, snap_to_frame};
+
+/// Cancellation token used by every long operation.
+pub use tokio_util::sync::CancellationToken;

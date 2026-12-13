@@ -1,0 +1,12 @@
+Input #0, mp3, from 'mpeg2-22k-mono.mp3':
+  Metadata:
+    encoder         : Lavf63.16.100
+  Duration: 00:00:06.02, start: 0.026122, bitrate: 48 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 22050 Hz, mono, fltp, 48 kb/s, start 0.026122
+Stream mapping:
+Output #0, ffmetadata, to 'pipe:':
+  Metadata:
+    encoder         : Lavf63.16.100
+[out#0/ffmetadata @ 00000282cc539200] video:0KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+[out#0/ffmetadata @ 00000282cc539200] Output file is empty, nothing was encoded
+size=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00    

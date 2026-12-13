@@ -1,0 +1,18 @@
+Input #0, mp3, from 'hostile-tags.mp3':
+  Metadata:
+    title           : ../../evil
+    artist          : a/b\c
+    album           : CON
+    encoder         : Lavf63.16.100
+  Duration: 00:00:04.00, start: 0.025057, bitrate: 65 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 44100 Hz, mono, fltp, 64 kb/s, start 0.025057
+Stream mapping:
+Output #0, ffmetadata, to 'pipe:':
+  Metadata:
+    title           : ../../evil
+    artist          : a/b\c
+    album           : CON
+    encoder         : Lavf63.16.100
+[out#0/ffmetadata @ 000001c08769ae80] video:0KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+[out#0/ffmetadata @ 000001c08769ae80] Output file is empty, nothing was encoded
+size=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00    

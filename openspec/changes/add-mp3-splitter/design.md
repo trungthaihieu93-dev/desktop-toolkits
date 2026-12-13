@@ -23,18 +23,22 @@ phases 4 to 8. The research behind these decisions is in that plan's `research/`
 
 ## Decisions
 
-- **Bundled FFmpeg, one process per segment.** Each segment is written by FFmpeg with input
-  seeking (`-ss`/`-to` before `-i`), stream copy (`-c copy`) and the source's metadata and cover
-  art mapped. MP3 frames are seek points, so cuts land on frame boundaries. Alternative: the
-  `segment` muxer in one pass; kept as the fallback if per-segment seeking is not frame-exact on
-  long variable bitrate files, because it sets one metadata set for all outputs.
+- **One cutting pass with the segment muxer, then a tagging pass per file.** FFmpeg's `segment`
+  muxer copies the source's frames into one temporary file per segment in a single read, with cut
+  times half a frame before each boundary and `-copyts`, so each segment starts on exactly its
+  planned frame. Measured alternatives: input-side `-ss` adds one frame of pre-roll per cut;
+  per-segment output-side `-ss`/`-to` is exact but re-reads the source for every segment (an
+  hour-long file took about 1.6 s per segment, against 2.3 s for all five cuts in one pass).
+  Cuts go into FFmpeg's NUT container, because FFmpeg cannot reopen an MP3 holding a single frame.
+  A second stream-copy pass per file then adds the source's tags and cover art (cover art does not
+  survive output-side seeking), the title and the track number.
 - **Snap in Rust, show snapped times.** Markers are snapped to the nearest multiple of
   `samples_per_frame / sample_rate` (1152 samples per frame for MPEG-1 Layer III, 576 for
   MPEG-2 and 2.5) before anything runs, so what the UI shows is what gets cut.
 - **Exact duration from a stream-copy pass.** Probing reads tags with FFmpeg's metadata output
-  and stream facts from its log, then measures duration and frame count with a stream copy to
-  the `null` muxer, because header-based estimates are wrong for variable bitrate files without
-  a Xing header.
+  and stream facts from its log, then counts frames with a stream copy to the `framecrc` muxer
+  (one line per frame, with the frame duration in its header), because header-based estimates
+  are wrong for variable bitrate files without a Xing header.
 - **Peaks computed in Rust.** FFmpeg decodes to 8 kHz mono 16-bit PCM on stdout; Rust reduces it
   to min/max buckets while streaming. The webview receives only the peaks and plays the file
   through Tauri's asset protocol, so it never decodes a multi-hour file.
@@ -57,8 +61,8 @@ phases 4 to 8. The research behind these decisions is in that plan's `research/`
 
 - [First frame of a segment can click, because MP3 frames borrow data from earlier frames] →
   Inherent to stream copy; stated in the spec and shown in the UI.
-- [FFmpeg seeking may not be frame-exact on long variable bitrate files] → Byte-identity tests on
-  hour-long files; fallback to the `segment` muxer without changing the public behaviour.
+- [Silence times are on the decoded timeline, which omits the encoder's delay and padding] → A
+  silent span within three frames of either end counts as touching it.
 - [FFmpeg's log formats are not a stable contract] → FFmpeg version is pinned; parsers are
   tested against captured logs and re-captured with every version bump.
 - [Playback position can drift from true position on variable bitrate files in the webview] →

@@ -41,8 +41,9 @@ make every CI job that compiles the app fetch it.
   fingerprint committed in the repository, before its SHA256 is recorded. FFmpeg's download
   page documents the release key and an `.asc` file per tarball. Verify with `gpg`; stricter
   OpenPGP verifiers are reported to reject the key's SHA-1 self-signatures.
-- Configure flags are the audio-only set from research section A1, kept in one file that is
-  also shipped for licence compliance. No `--enable-gpl`, `--enable-nonfree` or
+- Configure flags are the audio-only set from research section A1 plus the `framecrc` and `nut`
+  muxers and the `nut` demuxer, which phase 5's engine uses, kept in one file that is also
+  shipped for licence compliance. No `--enable-gpl`, `--enable-nonfree` or
   `--enable-version3`. The `image2` demuxer is left out unless phase 5's cover-art test
   proves it is needed.
 - Binaries are fully static with respect to their toolchain: no MinGW runtime DLLs on
@@ -52,8 +53,9 @@ make every CI job that compiles the app fetch it.
 - Each build records its toolchain versions in a `build-info.txt` published with the binary.
 - Every binary passes a smoke test on a clean runner that is not the build environment:
   `-version` shows the pinned version and a configuration line without GPL or version3
-  flags, `-L` shows the LGPL licence, `-muxers`, `-demuxers` and `-filters` list `mp3` and
-  `silencedetect`, and a dependency listing shows only operating-system libraries.
+  flags, `-L` shows the LGPL licence, `-muxers`, `-demuxers` and `-filters` list `mp3`, `nut`,
+  `framecrc`, `segment`, `ffmetadata`, `s16le` and `silencedetect`, a dependency listing shows only
+  operating-system libraries, and `cargo test -p media-core` passes against the binary.
 - A published FFmpeg release is immutable. The workflow fails if the tag's release already
   exists; a rebuild always uses a new revision.
 - Developers and CI obtain the binary through one fetch script that verifies a SHA256.

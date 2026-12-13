@@ -53,17 +53,18 @@ Clippy denies `unwrap()` and `expect()` outside tests (`Cargo.toml` `[workspace.
 
 ## Layout
 
-| Path                       | Contents                                                             |
-| -------------------------- | -------------------------------------------------------------------- |
-| `src/`                     | React frontend (TypeScript, Tailwind CSS 4, shadcn/ui)               |
-| `src/components/ui/`       | shadcn/ui components, added with `pnpm dlx shadcn@latest add <name>` |
-| `src/test/setup.ts`        | Vitest setup: jest-dom matchers, Tauri IPC mock reset                |
-| `src-tauri/`               | Tauri app crate (`desktop-toolkits`)                                 |
-| `Cargo.toml`               | Rust workspace root; build output goes to `target/`                  |
-| `.github/workflows/ci.yml` | CI                                                                   |
-| `plans/`                   | Execution plans                                                      |
-| `openspec/`                | Behaviour specs and change proposals (OpenSpec)                      |
-| `.principles/`             | Coding principles; see `AGENTS.md`                                   |
+| Path                       | Contents                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| `src/`                     | React frontend (TypeScript, Tailwind CSS 4, shadcn/ui)                               |
+| `src/components/ui/`       | shadcn/ui components, added with `pnpm dlx shadcn@latest add <name>`                 |
+| `src/test/setup.ts`        | Vitest setup: jest-dom matchers, Tauri IPC mock reset                                |
+| `src-tauri/`               | Tauri app crate (`desktop-toolkits`)                                                 |
+| `crates/media-core/`       | Media library (no Tauri dependency): probe, peaks, silence, split plan and execution |
+| `Cargo.toml`               | Rust workspace root; build output goes to `target/`                                  |
+| `.github/workflows/ci.yml` | CI                                                                                   |
+| `plans/`                   | Execution plans                                                                      |
+| `openspec/`                | Behaviour specs and change proposals (OpenSpec)                                      |
+| `.principles/`             | Coding principles; see `AGENTS.md`                                                   |
 
 The `@/` import alias points at `src/` and is configured in both `tsconfig.json` and
 `vite.config.ts`.
@@ -90,3 +91,23 @@ ESLint 10.
 OpenSpec is a pinned dev dependency, so `pnpm exec openspec <command>` works without a global
 install. It sends anonymous telemetry outside CI; set `OPENSPEC_TELEMETRY=0` to turn it off.
 The workflow skills it generated live in `.agents/skills/` and `.claude/skills/`.
+
+## Media tests and FFmpeg
+
+`crates/media-core` drives an FFmpeg executable whose path its caller supplies. Its integration
+tests read the path from `MEDIA_CORE_FFMPEG`:
+
+```bash
+MEDIA_CORE_FFMPEG=/path/to/ffmpeg cargo test -p media-core
+```
+
+Without the variable the integration tests are skipped locally; when `CI` is set they fail
+instead, so a missing binary can never pass silently. Any recent full FFmpeg build works for
+development (on Windows, `winget install Gyan.FFmpeg`). The app itself only ever uses its bundled
+FFmpeg.
+
+Test fixtures live in `crates/media-core/tests/fixtures/`. The MP3 files are generated once by
+[`scripts/fixtures/generate-mp3-fixtures.sh`](../scripts/fixtures/generate-mp3-fixtures.sh)
+(it needs an FFmpeg with the `libmp3lame` encoder) and committed. `ffmpeg-output/` holds captured
+FFmpeg output that the parsers are tested against; re-capture it whenever the pinned FFmpeg
+version changes. Hour-long inputs are built inside the tests and never committed.
