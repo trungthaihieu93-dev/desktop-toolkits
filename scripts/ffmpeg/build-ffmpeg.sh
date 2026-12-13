@@ -57,6 +57,25 @@ flags=()
 while IFS= read -r flag; do
   flags+=("$flag")
 done < <(grep -vE '^[[:space:]]*(#|$)' "$HERE/configure-flags.txt")
+# configure ignores component names it does not know, so check each one against its own lists.
+unknown=0
+for flag in "${flags[@]}"; do
+  case "$flag" in
+    --enable-muxer=* | --enable-demuxer=* | --enable-encoder=* | --enable-decoder=* | \
+      --enable-parser=* | --enable-filter=* | --enable-protocol=*) ;;
+    *) continue ;;
+  esac
+  kind="${flag#--enable-}"
+  kind="${kind%%=*}"
+  known=" $(./configure "--list-${kind}s" | tr -s ' \t\n' ' ') "
+  for name in $(echo "${flag#*=}" | tr ',' ' '); do
+    case "$known" in
+      *" $name "*) ;;
+      *) echo "error: configure has no $kind named $name" >&2; unknown=1 ;;
+    esac
+  done
+done
+[ "$unknown" = 0 ] || exit 1
 macos_min() {
   # The app's minimum macOS version, so the sidecar never needs a newer system than the app.
   node -e 'const c=require(process.argv[1]);process.stdout.write(c.bundle?.macOS?.minimumSystemVersion??"10.13")' \
