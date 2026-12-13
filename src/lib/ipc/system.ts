@@ -1,7 +1,26 @@
-// System services from Tauri plugins: file dialogs, revealing files, opening links, app version.
+// System services from Tauri: file dialogs, dropped files, playback URLs, revealing files,
+// opening links, app version.
 import { getVersion } from "@tauri-apps/api/app";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+
+/** A URL the webview can play `path` from (allowed once the file was probed). */
+export const audioUrl = (path: string) => convertFileSrc(path);
+
+export type FileDropEvent =
+  { kind: "over" } | { kind: "leave" } | { kind: "drop"; paths: string[] };
+
+/** Calls `handler` as files are dragged over or dropped on the window. Resolves to an unsubscribe;
+ *  rejects, rather than throwing, when no webview is available. */
+export async function onFileDrop(handler: (event: FileDropEvent) => void): Promise<() => void> {
+  return getCurrentWebview().onDragDropEvent(({ payload }) => {
+    if (payload.type === "drop") handler({ kind: "drop", paths: payload.paths });
+    else if (payload.type === "leave") handler({ kind: "leave" });
+    else handler({ kind: "over" });
+  });
+}
 
 /** Asks the user for one MP3 file. Resolves to its path, or null if cancelled. */
 export async function pickMp3File(): Promise<string | null> {

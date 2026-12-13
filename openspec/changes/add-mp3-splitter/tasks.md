@@ -25,12 +25,12 @@ Steps and verification commands are in
 
 ## 4. Splitter screen (phase-07-mp3-splitter-ui.md)
 
-- [ ] 4.1 Open by dialog and drop, including the several-files message and replace confirmation; verify with component tests
+- [x] 4.1 Open by dialog and drop, including the several-files message and replace confirmation; verify with component tests
 - [ ] 4.2 Waveform, playback preview, zoom and scroll; verify with component tests and the two-hour manual check
-- [ ] 4.3 Manual, silence and interval modes with suggestion review and replace confirmation; verify with reducer and component tests
-- [ ] 4.4 Segment list, template preview, output folder, precision notice; verify with component tests
-- [ ] 4.5 Run flow: conflicts, progress, cancel, summary and error messages; verify with component tests using mocked IPC
-- [ ] 4.6 Keyboard operation of every action; verify with a keyboard-only component test
+- [x] 4.3 Manual, silence and interval modes with suggestion review and replace confirmation; verify with reducer and component tests
+- [x] 4.4 Segment list, template preview, output folder, precision notice; verify with component tests
+- [x] 4.5 Run flow: conflicts, progress, cancel, summary and error messages; verify with component tests using mocked IPC
+- [x] 4.6 Keyboard operation of every action; verify with a keyboard-only component test
 
 ## 5. End-to-end proof (phase-08-e2e-and-ci.md)
 

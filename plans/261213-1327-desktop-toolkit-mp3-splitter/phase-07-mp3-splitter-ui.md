@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "Phase 7: MP3 splitter UI"
-status: todo
+status: in-progress
 priority: P1
 effort: "4d"
 dependencies: [3, 6]
@@ -96,18 +96,18 @@ cancel, conflict handling and errors.
 
 ## Todo
 
-- [ ] Reducer with full unit tests
-- [ ] Open by dialog and by drop through `openAudioPath`
-- [ ] Waveform editor, transport, zoom clamp and frame nudge
-- [ ] Manual, silence and interval modes
-- [ ] Segment list with snapped times and template names
-- [ ] Late results for an earlier file or request are discarded
-- [ ] Output settings with template preview and validation
-- [ ] Run flow: conflicts, progress, cancel, summary, open folder
-- [ ] Specific message for every error code
-- [ ] Keyboard access and accessible names for every control
-- [ ] Component tests for every file, including the drop path
-- [ ] Long-file manual test recorded with timings
+- [x] Reducer with full unit tests
+- [x] Open by dialog and by drop through `openAudioPath`
+- [x] Waveform editor, transport, zoom clamp and frame nudge
+- [x] Manual, silence and interval modes
+- [x] Segment list with snapped times and template names
+- [x] Late results for an earlier file or request are discarded
+- [x] Output settings with template preview and validation
+- [x] Run flow: conflicts, progress, cancel, summary, open folder
+- [x] Specific message for every error code
+- [x] Keyboard access and accessible names for every control
+- [x] Component tests for every file, including the drop path
+- [ ] Long-file manual test recorded with timings (moved to the phase 8 end-to-end run, which drives the real app safely; synthetic keystrokes were abandoned because they can reach other windows)
 
 ## Verification
 
@@ -133,3 +133,18 @@ the naming template and folder choice, and can cancel a run cleanly.
   design) and show the notice that playback position is approximate for VBR files.
 - **A synthetic drop cannot be produced in E2E.** The drop path is therefore proven by the
   component test in step 8 and by a manual check; this is recorded in phase 8.
+
+## Implementation notes (2026-12-13)
+
+- Files are grouped by unit rather than one per control: `waveform-editor.tsx` (with the
+  transport), `mode-panel.tsx` (all three modes), `segment-list.tsx` (with the precision notice),
+  `output-settings.tsx`, `split-dialogs.tsx` (confirm, conflicts, progress, result). Opening by
+  dialog or drop goes through one `openPath` in the page. No context provider was needed.
+- Markers are stored as frame indices, so snapping, limits and duplicates are exact integer checks.
+- wavesurfer draws inside a shadow root, so marker handles are styled inline from the design tokens;
+  colours follow the system theme while the waveform is open.
+- The split sends markers and options to `execute_split`, which rebuilds the plan in Rust; a
+  conflict answer opens the prompt, and only the confirmed names are sent on the second call.
+- Component tests caught two real accessibility bugs (the preview list's name; earlier the About
+  dialog's), and a crash when no Tauri webview is present, now handled.
+- Tests: 18 reducer tests and 13 page tests covering every splitter spec scenario group with UI.
