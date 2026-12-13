@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Phase 6: App shell and commands"
-status: todo
+status: in-progress
 priority: P1
 effort: "2.5d"
 dependencies: [3, 5]
@@ -139,17 +139,17 @@ credible second tool, an MP3 joiner:
 
 ## Todo
 
-- [ ] Engine resolution and startup check, with the engine-missing screen
-- [ ] Job registry with frontend-supplied ids, tombstones and exit cleanup, unit-tested
-- [ ] `AppError` mapping for every `media-core` error
-- [ ] Seven commands implemented with Rust-side validation; progress over a channel
-- [ ] `execute_split` rebuilds the plan in Rust and returns conflicts without writing
-- [ ] Hand-written `src/lib/ipc/` wrappers and types
-- [ ] Explicit capability list, CSP and asset protocol limited to what the app uses
-- [ ] Tool registry and shell built to the approved design, themes following the system
-- [ ] Registry test proving a test-only tool renders with no shell change
-- [ ] Vertical slice works in `pnpm tauri dev` on the developer's machine
-- [ ] `docs/architecture.md` written and checked against the code
+- [x] Engine resolution and startup check, with the engine-missing screen
+- [x] Job registry with frontend-supplied ids, tombstones and exit cleanup, unit-tested
+- [x] `AppError` mapping for every `media-core` error
+- [x] Seven commands implemented with Rust-side validation; progress over a channel
+- [x] `execute_split` rebuilds the plan in Rust and returns conflicts without writing
+- [x] Hand-written `src/lib/ipc/` wrappers and types
+- [x] Explicit capability list, CSP and asset protocol limited to what the app uses
+- [x] Tool registry and shell built to the approved design, themes following the system
+- [x] Registry test proving a test-only tool renders with no shell change
+- [ ] Vertical slice works in `pnpm tauri dev` on the developer's machine (shell and engine check confirmed in the running app; opening a file through the native dialog is covered by component tests now and by E2E in phase 8)
+- [x] `docs/architecture.md` written and checked against the code
 
 ## Verification
 
@@ -181,3 +181,21 @@ app, and the open-and-probe slice works end to end.
 - **The exit handler cannot block long enough.** Signal: the process-list check finds a
   surviving child. Response: `kill_on_drop` from phase 5 is the backstop; shorten the wait
   and kill immediately on exit.
+
+## Implementation notes (2026-12-13)
+
+- Resolved from the installed crate source: `tauri::utils::platform::external_bin_dir()`,
+  `Manager::asset_protocol_scope().allow_file()` (so the static scope stays empty and each opened
+  file is allowed when probed), and `tauri::ipc::Channel<T>`. Tauri's build validated the
+  permission identifiers `dialog:allow-open`, `opener:allow-reveal-item-in-dir` and
+  `opener:allow-open-url` (scoped to `https://ffmpeg.org/*` for the About dialog's source link).
+- `execute_split` takes the file names the user confirmed for replacement, not a boolean, so a
+  file that appears between the conflict prompt and the click is never replaced.
+- An eighth command, `engine_status`, serves the startup check; probed details are cached per file
+  (size and modification time) so plan previews do not re-probe.
+- The About dialog reads FFmpeg's version and source URL from `scripts/ffmpeg/ffmpeg-version.conf`
+  and the LGPL text from `src-tauri/resources/licenses/lgpl-2.1.txt`, the file phase 9 ships.
+- Routing is hash-based (`src/app/router.ts`), so navigation uses real links.
+- Tests: 21 Rust tests in the app crate (including conflict confirmation against real FFmpeg) and
+  30 Vitest tests. A component test caught a real accessibility bug: the About dialog's name read
+  "AboutDesktop Toolkits".

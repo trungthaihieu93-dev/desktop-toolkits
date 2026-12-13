@@ -6,22 +6,22 @@ Steps and verification commands are in
 ## 1. Bundled FFmpeg (phase-04-ffmpeg-sidecar-provisioning.md)
 
 - [ ] 1.1 Minimal LGPL FFmpeg built for six targets with mp3 and silencedetect; verify with the clean-runner smoke test per target
-- [ ] 1.2 Fetch script with checksum verification; verify it rejects a tampered binary
+- [x] 1.2 Fetch script with checksum verification; verify it rejects a tampered binary
 
 ## 2. Media core (phase-05-media-core-engine.md)
 
-- [ ] 2.1 Probe with exact duration, details and tags; verify with integration tests including a variable bitrate file without a duration header
-- [ ] 2.2 Waveform peaks streamed from FFmpeg; verify memory stays flat on an hour-long file
-- [ ] 2.3 Silence detection with threshold, minimum duration and edge-span exclusion; verify two markers on the three-tone fixture
-- [ ] 2.4 Interval and equal-parts markers, frame snapping and placement limits; verify with table-driven unit tests
-- [ ] 2.5 Naming template, safe names and case-insensitive uniqueness; verify with unit tests including path separators and reserved names
-- [ ] 2.6 Lossless execution through temporary files with tags, track numbers and cover art; verify byte-identity of frames on short and hour-long files
-- [ ] 2.7 Source protection, conflict re-check at rename, cancel and failure cleanup; verify with the safety integration tests
+- [x] 2.1 Probe with exact duration, details and tags; verify with integration tests including a variable bitrate file without a duration header
+- [x] 2.2 Waveform peaks streamed from FFmpeg; verify memory stays flat on an hour-long file
+- [x] 2.3 Silence detection with threshold, minimum duration and edge-span exclusion; verify two markers on the three-tone fixture
+- [x] 2.4 Interval and equal-parts markers, frame snapping and placement limits; verify with table-driven unit tests
+- [x] 2.5 Naming template, safe names and case-insensitive uniqueness; verify with unit tests including path separators and reserved names
+- [x] 2.6 Lossless execution through temporary files with tags, track numbers and cover art; verify byte-identity of frames on short and hour-long files
+- [x] 2.7 Source protection, conflict re-check at rename, cancel and failure cleanup; verify with the safety integration tests
 
 ## 3. Commands (phase-06-app-shell-and-commands.md)
 
-- [ ] 3.1 Commands for probe, peaks, silence, markers, plan, split and cancel, with argument validation; verify with Rust unit tests
-- [ ] 3.2 Job registry with frontend ids and early-cancel markers; verify cancel-before-register and exit cleanup in unit tests
+- [x] 3.1 Commands for probe, peaks, silence, markers, plan, split and cancel, with argument validation; verify with Rust unit tests
+- [x] 3.2 Job registry with frontend ids and early-cancel markers; verify cancel-before-register and exit cleanup in unit tests
 
 ## 4. Splitter screen (phase-07-mp3-splitter-ui.md)
 

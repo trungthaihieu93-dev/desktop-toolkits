@@ -5,15 +5,15 @@ Steps and verification commands are in
 
 ## 1. Design system (phase-03-design-system.md)
 
-- [ ] 1.1 Light and dark tokens selected by the system appearance; verify both themes in the approved mockups
-- [ ] 1.2 Fonts and icons bundled locally; verify the built CSS contains no external URL
+- [x] 1.1 Light and dark tokens selected by the system appearance; verify both themes in the approved mockups
+- [x] 1.2 Fonts and icons bundled locally; verify the built CSS contains no external URL
 
 ## 2. Shell and engine check (phase-06-app-shell-and-commands.md)
 
-- [ ] 2.1 Startup engine check with the engine-missing screen; verify with a Rust unit test and by renaming the sidecar in `pnpm tauri dev`
-- [ ] 2.2 Tool registry, catalogue, sidebar and navigation; verify with Vitest tests, including a test-only tool that renders with no shell change
-- [ ] 2.3 Keyboard navigation with visible focus; verify with a Vitest test that opens a tool using only the keyboard
-- [ ] 2.4 About dialog with version, FFmpeg credit, LGPL text and source link; verify with a Vitest test
+- [x] 2.1 Startup engine check with the engine-missing screen; verify with a Rust unit test and by renaming the sidecar in `pnpm tauri dev`
+- [x] 2.2 Tool registry, catalogue, sidebar and navigation; verify with Vitest tests, including a test-only tool that renders with no shell change
+- [x] 2.3 Keyboard navigation with visible focus; verify with a Vitest test that opens a tool using only the keyboard
+- [x] 2.4 About dialog with version, FFmpeg credit, LGPL text and source link; verify with a Vitest test
 
 ## 3. End-to-end proof (phase-08-e2e-and-ci.md)
 
