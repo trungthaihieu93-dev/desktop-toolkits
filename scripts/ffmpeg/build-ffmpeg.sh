@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Builds the bundled FFmpeg sidecar for one target from the pinned, signature-verified source.
+#
+# Usage: bash scripts/ffmpeg/build-ffmpeg.sh <rust-target-triple> <output-dir>
+# Runs on Linux, macOS, and MSYS2 (MINGW64 or CLANGARM64) on Windows. Needs: curl, gpg, tar, xz,
+# make, a C compiler, pkg-config, and nasm on x86 targets.
+# Writes: <output-dir>/dtk-ffmpeg-<triple>[.exe] and <output-dir>/build-info-<triple>.txt
+set -euo pipefail
+
+TARGET="${1:?usage: build-ffmpeg.sh <rust-target-triple> <output-dir>}"
+OUT="${2:?usage: build-ffmpeg.sh <rust-target-triple> <output-dir>}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+# shellcheck source=/dev/null
+source "$HERE/ffmpeg-version.conf"
+
+mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+cd "$WORK"
+
+# 1. Download and verify the source: signature by the pinned key, then the pinned SHA256.
+tarball="ffmpeg-$FFMPEG_VERSION.tar.xz"
+curl -sSfL -o "$tarball" "$FFMPEG_SOURCE_URL"
+curl -sSfL -o "$tarball.asc" "$FFMPEG_SOURCE_URL.asc"
+export GNUPGHOME="$WORK/gnupg"
+mkdir -m 700 "$GNUPGHOME"
+gpg --batch --quiet --import "$HERE/ffmpeg-release-key.asc"
+if ! gpg --batch --status-fd 1 --verify "$tarball.asc" "$tarball" 2>/dev/null \
+  | grep -q "^\[GNUPG:\] VALIDSIG .* $FFMPEG_RELEASE_KEY_FINGERPRINT\$"; then
+  echo "error: $tarball is not signed by $FFMPEG_RELEASE_KEY_FINGERPRINT" >&2
+  exit 1
+fi
+actual_sha="$(sha256sum "$tarball" | cut -d' ' -f1)"
+if [ "$actual_sha" != "$FFMPEG_SOURCE_SHA256" ]; then
+  echo "error: $tarball SHA256 is $actual_sha, expected $FFMPEG_SOURCE_SHA256" >&2
+  exit 1
+fi
+tar -xJf "$tarball"
+cd "ffmpeg-$FFMPEG_VERSION"
+
+# 2. Configure: the shared flag list, plus what the target needs.
+mapfile -t flags < <(grep -vE '^\s*(#|$)' "$HERE/configure-flags.txt")
+macos_min() {
+  # The app's minimum macOS version, so the sidecar never needs a newer system than the app.
+  node -e 'const c=require(process.argv[1]);process.stdout.write(c.bundle?.macOS?.minimumSystemVersion??"10.13")' \
+    "$ROOT/src-tauri/tauri.conf.json"
+}
+exe=""
+case "$TARGET" in
+  x86_64-unknown-linux-gnu | aarch64-unknown-linux-gnu)
+    ;;
+  aarch64-apple-darwin)
+    min="$(macos_min)"
+    flags+=("--extra-cflags=-mmacosx-version-min=$min" "--extra-ldflags=-mmacosx-version-min=$min")
+    ;;
+  x86_64-apple-darwin)
+    min="$(macos_min)"
+    flags+=(--enable-cross-compile --target-os=darwin --arch=x86_64 "--cc=clang -arch x86_64"
+      "--extra-cflags=-mmacosx-version-min=$min" "--extra-ldflags=-arch x86_64 -mmacosx-version-min=$min")
+    ;;
+  x86_64-pc-windows-msvc | aarch64-pc-windows-msvc)
+    # Link the MinGW runtime statically, so the executable needs only Windows system DLLs.
+    flags+=(--target-os=mingw32 "--extra-ldflags=-static" "--pkg-config-flags=--static")
+    exe=".exe"
+    ;;
+  *)
+    echo "error: unsupported target $TARGET" >&2
+    exit 1
+    ;;
+esac
+./configure "${flags[@]}"
+
+# 3. Build and strip.
+jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
+make -j"$jobs"
+strip "ffmpeg$exe" 2>/dev/null || true
+dest="$OUT/dtk-ffmpeg-$TARGET$exe"
+cp "ffmpeg$exe" "$dest"
+
+# 4. Record how it was built (also shipped with the release).
+{
+  echo "target: $TARGET"
+  echo "ffmpeg: $FFMPEG_VERSION (revision $FFMPEG_REVISION)"
+  echo "source: $FFMPEG_SOURCE_URL"
+  echo "source sha256: $FFMPEG_SOURCE_SHA256"
+  echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ) on $(uname -srm)"
+  echo "compiler: $(${CC:-cc} --version 2>/dev/null | head -1 || echo unknown)"
+  echo "configure: ${flags[*]}"
+  echo "sha256: $(sha256sum "$dest" | cut -d' ' -f1)"
+} > "$OUT/build-info-$TARGET.txt"
+echo "built $dest ($(wc -c < "$dest") bytes)"

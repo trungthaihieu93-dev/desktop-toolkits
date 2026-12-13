@@ -1,0 +1,2 @@
+# SHA256 of each published dtk-ffmpeg binary, written by the ffmpeg-build workflow's publish job.
+# Format: <sha256>  <file name>. Empty until the first release of the current FFmpeg revision.

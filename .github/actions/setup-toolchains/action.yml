@@ -25,6 +25,15 @@ runs:
 
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
+    # The app crate's build script needs the sidecar, and media-core's tests run against it.
+    - name: Fetch the FFmpeg sidecar
+      shell: bash
+      run: |
+        node scripts/ffmpeg/fetch-ffmpeg.mjs
+        triple="$(rustc --print host-tuple)"
+        ext=""; case "$triple" in *windows*) ext=".exe" ;; esac
+        echo "MEDIA_CORE_FFMPEG=$GITHUB_WORKSPACE/src-tauri/binaries/dtk-ffmpeg-$triple$ext" >> "$GITHUB_ENV"
+
     - name: Install JavaScript dependencies
       shell: bash
       run: pnpm install --frozen-lockfile

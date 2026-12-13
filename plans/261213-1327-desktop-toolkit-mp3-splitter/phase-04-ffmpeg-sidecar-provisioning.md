@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Phase 4: FFmpeg sidecar provisioning"
-status: todo
+status: in-progress
 priority: P1
 effort: "4d"
 dependencies: [1]
@@ -34,7 +34,7 @@ make every CI job that compiles the app fetch it.
 
 - Targets: `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`, `aarch64-apple-darwin`,
   `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`.
-- `scripts/ffmpeg/ffmpeg-version.env` is the single source for the FFmpeg version, the source
+- `scripts/ffmpeg/ffmpeg-version.conf` is the single source for the FFmpeg version, the source
   URL, the source SHA256 and the build revision. The release tag `ffmpeg-<version>-<rev>`,
   the fetch script and the release workflow all read it.
 - The source tarball is verified against FFmpeg's published release signature, using a key
@@ -64,7 +64,7 @@ make every CI job that compiles the app fetch it.
 
 ## Files to Create / Modify
 
-- Create: `scripts/ffmpeg/ffmpeg-version.env`, `scripts/ffmpeg/ffmpeg-release-key.asc`
+- Create: `scripts/ffmpeg/ffmpeg-version.conf`, `scripts/ffmpeg/ffmpeg-release-key.asc`
 - Create: `scripts/ffmpeg/configure-flags.txt`
 - Create: `scripts/ffmpeg/build-ffmpeg.sh` (takes a target triple; runs on Linux, macOS and MSYS2)
 - Create: `scripts/ffmpeg/smoke-test-ffmpeg.sh`
@@ -79,7 +79,7 @@ make every CI job that compiles the app fetch it.
 
 ## Implementation Steps
 
-1. Pin the current stable FFmpeg release in `ffmpeg-version.env` with revision 1, commit the
+1. Pin the current stable FFmpeg release in `ffmpeg-version.conf` with revision 1, commit the
    release key, and write the signature and SHA256 verification.
 2. Write `build-ffmpeg.sh`: download, verify, configure with `configure-flags.txt`, build
    statically, strip, emit `dtk-ffmpeg-<triple>[.exe]` and `build-info.txt`.
@@ -104,13 +104,13 @@ make every CI job that compiles the app fetch it.
 
 ## Todo
 
-- [ ] Version, revision, source checksum and release key committed; signature verified in the build script
-- [ ] Build script produces a static binary for each of the six targets
-- [ ] Clean-runner smoke test passes for each target, including the dependency listing
+- [x] Version, revision, source checksum and release key committed; signature verified in the build script (verified by hand with the same gpg check)
+- [ ] Build script produces a static binary for each of the six targets (written; first run needs the GitHub repository)
+- [ ] Clean-runner smoke test passes for each target, including the dependency listing (script verified locally: it rejects the GPL development build)
 - [ ] Release `ffmpeg-<version>-<rev>` holds binaries, checksums, source tarball, flags file, build script and build info
 - [ ] Workflow refuses to overwrite an existing release
-- [ ] Fetch script verifies checksums and rejects a tampered file (tested by corrupting one byte)
-- [ ] `externalBin` registered and CI fetch steps added in the same commit; `lint` and `unit` jobs green
+- [x] Fetch script verifies checksums and rejects a tampered file (tested by corrupting one byte)
+- [ ] `externalBin` registered and CI fetch steps added in the same commit; `lint` and `unit` jobs green (registered and wired; green needs the first release and its committed checksums)
 - [ ] Binary size per target recorded in this phase file
 
 ## Verification
@@ -146,3 +146,17 @@ and CI stays green after the sidecar is registered.
   `ubuntu-22.04-arm` for public repositories. Signal: the smoke job cannot get such a runner.
   Response: smoke-test those two binaries under emulation and record that limit in
   `docs/development.md`.
+
+## Implementation notes (2026-12-13)
+
+- FFmpeg 9.1 pinned. Its tarball signature was verified in an isolated keyring: `VALIDSIG` by the
+  release key FCF9 86EA 15E6 E293 A564 4F10 B432 2F04 D676 58D8 (signed 2026-11-20). The download
+  page also lists an EdDSA key; it signs git tags, not tarballs.
+- The pin file is `ffmpeg-version.conf`: a dotenv-style name is treated as a secrets file by
+  tooling and scanners, and this file holds none.
+- Components added for phase 5's engine: `framecrc`, `nut` and `segment` muxers, `nut` demuxer.
+- The smoke test fails when its library-inspection tool is missing, instead of passing vacuously.
+- All workflows pass actionlint 1.7.12. `macos-15-intel` (smoke for `x86_64-apple-darwin`) is
+  [UNVERIFIED] as a runner label.
+- Registering the sidecar made the app crate require it at build time (confirmed: the build fails
+  without it), so the `lint` and `unit` jobs fetch it through the shared setup action.

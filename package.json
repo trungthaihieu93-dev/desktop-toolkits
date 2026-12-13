@@ -19,7 +19,8 @@
     "rust:lint": "cargo clippy --workspace --all-targets -- -D warnings",
     "rust:test": "cargo test --workspace",
     "spec:validate": "openspec validate --all --strict --no-interactive",
-    "design:contrast": "node scripts/design/check-contrast.mjs"
+    "design:contrast": "node scripts/design/check-contrast.mjs",
+    "ffmpeg:fetch": "node scripts/ffmpeg/fetch-ffmpeg.mjs"
   },
   "packageManager": "pnpm@12.29.0",
   "engines": {

@@ -66,7 +66,7 @@ document the release route.
 - Every installer contains the LGPL 2.1 licence text and an FFmpeg notice, and the About
   screen credits FFmpeg and links to the source.
 - Every release has attached: the exact FFmpeg source tarball, `configure-flags.txt` and the
-  build script, copied from the `ffmpeg-<version>-<rev>` release named in `ffmpeg-version.env`.
+  build script, copied from the `ffmpeg-<version>-<rev>` release named in `ffmpeg-version.conf`.
 - `docs/release.md` covers: the release steps; the secrets inventory by name only; both
   Windows signing routes; the licence checklist; how to withdraw a bad draft or release;
   and the FFmpeg security procedure (watch FFmpeg's security advisories, bump the pin and

@@ -1,0 +1,23 @@
+# FFmpeg ./configure flags for the bundled sidecar: an audio-only build with only the components
+# media-core uses. Licence: LGPL 2.1 or later (no --enable-gpl, --enable-nonfree or
+# --enable-version3, and no external libraries). Shipped with every release for licence
+# compliance. One flag per line; lines starting with # are comments.
+--disable-everything
+--disable-autodetect
+--disable-network
+--disable-doc
+--disable-debug
+--disable-ffplay
+--disable-ffprobe
+--disable-avdevice
+--disable-swscale
+--enable-static
+--disable-shared
+--enable-small
+--enable-protocol=file,pipe
+--enable-demuxer=mp3,nut
+--enable-muxer=mp3,nut,segment,framecrc,ffmetadata,null,s16le
+--enable-parser=mpegaudio
+--enable-decoder=mp3float,mp3
+--enable-encoder=pcm_s16le
+--enable-filter=silencedetect,aresample,aformat,anull,abuffer,abuffersink,atrim

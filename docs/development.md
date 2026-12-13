@@ -25,10 +25,13 @@ Platform packages, from the [Tauri prerequisites](https://v2.tauri.app/start/pre
 
 ```bash
 pnpm install
+pnpm ffmpeg:fetch
 pnpm tauri dev
 ```
 
-`pnpm tauri dev` starts the Vite dev server on port 1420 and opens the app window. The port is
+`pnpm ffmpeg:fetch` downloads the bundled FFmpeg (the sidecar) for your platform into
+`src-tauri/binaries/` and verifies its SHA256; the app crate does not build without it. See
+[The FFmpeg sidecar](#the-ffmpeg-sidecar). `pnpm tauri dev` starts the Vite dev server on port 1420 and opens the app window. The port is
 fixed; if it is taken, stop the process holding it rather than changing the port.
 
 ## Commands
@@ -111,3 +114,46 @@ Test fixtures live in `crates/media-core/tests/fixtures/`. The MP3 files are gen
 (it needs an FFmpeg with the `libmp3lame` encoder) and committed. `ffmpeg-output/` holds captured
 FFmpeg output that the parsers are tested against; re-capture it whenever the pinned FFmpeg
 version changes. Hour-long inputs are built inside the tests and never committed.
+
+## The FFmpeg sidecar
+
+The app bundles its own FFmpeg, named `dtk-ffmpeg`, built from source with only the components
+the app uses, under the LGPL 2.1 or later. Everything about it lives in `scripts/ffmpeg/`:
+
+| File                     | Purpose                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ffmpeg-version.conf`    | Pinned FFmpeg version, source URL and SHA256, signing-key fingerprint, build revision, and the repository hosting the binaries |
+| `ffmpeg-release-key.asc` | FFmpeg's release signing key, used to verify the source tarball                                                                |
+| `configure-flags.txt`    | The `./configure` flags (also published with each release)                                                                     |
+| `build-ffmpeg.sh`        | Builds one target: verifies the source, configures, builds, records `build-info`                                               |
+| `smoke-test-ffmpeg.sh`   | Checks version, LGPL licence, required components and linked libraries                                                         |
+| `fetch-ffmpeg.mjs`       | Installs the sidecar for one target, verified against `checksums.sha256`                                                       |
+| `checksums.sha256`       | SHA256 of every published binary                                                                                               |
+
+`.github/workflows/ffmpeg-build.yml` builds all six targets, smoke-tests each on a separate runner
+(including `cargo test -p media-core` against it), and publishes them with the source tarball,
+flags and build script to the GitHub release `ffmpeg-<version>-<revision>`. It refuses to replace
+an existing release: to rebuild, raise `FFMPEG_REVISION`.
+
+Before the first release exists, or offline, you can develop against any local FFmpeg:
+
+```bash
+node scripts/ffmpeg/fetch-ffmpeg.mjs --from-file /path/to/ffmpeg
+```
+
+This copies the file unverified and is refused in CI; such a binary (often a GPL build) must never
+be shipped.
+
+### First-time repository setup
+
+1. Set `FFMPEG_RELEASE_REPOSITORY` in `scripts/ffmpeg/ffmpeg-version.conf` to the repository's
+   `owner/name`.
+2. Run the "FFmpeg sidecar" workflow (Actions tab, or push a tag `ffmpeg-<version>-<revision>`).
+3. Copy the release's `checksums.sha256` into `scripts/ffmpeg/` and commit it. Until then, CI jobs
+   that fetch the sidecar fail.
+
+### Upgrading FFmpeg
+
+Download the new tarball and its `.asc`, verify the signature against `ffmpeg-release-key.asc`,
+update version, URL and SHA256 in `ffmpeg-version.conf`, reset `FFMPEG_REVISION` to 1, re-capture
+the parser fixtures in `crates/media-core/tests/fixtures/ffmpeg-output/`, and run the workflow.

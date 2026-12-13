@@ -130,7 +130,7 @@ through the FFmpeg binary, with progress, cancellation, and no way to damage a u
 - [x] Execution through temporary files with rename, conflict re-check, cleanup and outcome report
 - [x] Unit tests for every pure function and parser
 - [ ] Integration tests green against the phase 4 binary on Windows, macOS and Linux (green on Windows against FFmpeg 9.1 full build; phase 4 binary and macOS/Linux pending)
-- [ ] `MEDIA_CORE_FFMPEG` set in the CI `unit` jobs (moved into phase 4's CI commit, which adds the fetch step it points at)
+- [x] `MEDIA_CORE_FFMPEG` set in the CI `unit` jobs (set by the shared setup action right after it fetches the sidecar)
 
 ## Verification
 
