@@ -5,6 +5,7 @@
 # Runs on Linux, macOS, and MSYS2 (MINGW64 or CLANGARM64) on Windows. Needs: curl, gpg, tar, xz,
 # make, a C compiler, pkg-config, and nasm on x86 targets.
 # Writes: <output-dir>/dtk-ffmpeg-<triple>[.exe] and <output-dir>/build-info-<triple>.txt
+# Written for bash 3.2, the bash that macOS ships.
 set -euo pipefail
 
 TARGET="${1:?usage: build-ffmpeg.sh <rust-target-triple> <output-dir>}"
@@ -13,6 +14,15 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=/dev/null
 source "$HERE/ffmpeg-version.conf"
+
+# SHA256 of a file: GNU sha256sum, or shasum on macOS.
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
 
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
@@ -25,14 +35,16 @@ tarball="ffmpeg-$FFMPEG_VERSION.tar.xz"
 curl -sSfL -o "$tarball" "$FFMPEG_SOURCE_URL"
 curl -sSfL -o "$tarball.asc" "$FFMPEG_SOURCE_URL.asc"
 export GNUPGHOME="$WORK/gnupg"
-mkdir -m 700 "$GNUPGHOME"
+mkdir "$GNUPGHOME"
+# MSYS2 cannot set Unix permissions on its temporary folder; gpg then only warns.
+chmod 700 "$GNUPGHOME" 2>/dev/null || true
 gpg --batch --quiet --import "$HERE/ffmpeg-release-key.asc"
 if ! gpg --batch --status-fd 1 --verify "$tarball.asc" "$tarball" 2>/dev/null \
   | grep -q "^\[GNUPG:\] VALIDSIG .* $FFMPEG_RELEASE_KEY_FINGERPRINT\$"; then
   echo "error: $tarball is not signed by $FFMPEG_RELEASE_KEY_FINGERPRINT" >&2
   exit 1
 fi
-actual_sha="$(sha256sum "$tarball" | cut -d' ' -f1)"
+actual_sha="$(sha256 "$tarball")"
 if [ "$actual_sha" != "$FFMPEG_SOURCE_SHA256" ]; then
   echo "error: $tarball SHA256 is $actual_sha, expected $FFMPEG_SOURCE_SHA256" >&2
   exit 1
@@ -41,7 +53,10 @@ tar -xJf "$tarball"
 cd "ffmpeg-$FFMPEG_VERSION"
 
 # 2. Configure: the shared flag list, plus what the target needs.
-mapfile -t flags < <(grep -vE '^\s*(#|$)' "$HERE/configure-flags.txt")
+flags=()
+while IFS= read -r flag; do
+  flags+=("$flag")
+done < <(grep -vE '^[[:space:]]*(#|$)' "$HERE/configure-flags.txt")
 macos_min() {
   # The app's minimum macOS version, so the sidecar never needs a newer system than the app.
   node -e 'const c=require(process.argv[1]);process.stdout.write(c.bundle?.macOS?.minimumSystemVersion??"10.13")' \
@@ -88,6 +103,6 @@ cp "ffmpeg$exe" "$dest"
   echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ) on $(uname -srm)"
   echo "compiler: $(${CC:-cc} --version 2>/dev/null | head -1 || echo unknown)"
   echo "configure: ${flags[*]}"
-  echo "sha256: $(sha256sum "$dest" | cut -d' ' -f1)"
+  echo "sha256: $(sha256 "$dest")"
 } > "$OUT/build-info-$TARGET.txt"
 echo "built $dest ($(wc -c < "$dest") bytes)"
