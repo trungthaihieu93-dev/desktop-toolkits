@@ -1,5 +1,14 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { $, browser, expect } from "@wdio/globals";
 import { cspViolations } from "../helpers/app.ts";
+
+// The version the app reports, from the same config Tauri builds it with.
+const appVersion = (
+  JSON.parse(
+    readFileSync(path.resolve(import.meta.dirname, "../../src-tauri/tauri.conf.json"), "utf8"),
+  ) as { version: string }
+).version;
 
 describe("App shell", () => {
   before(async () => {
@@ -26,11 +35,36 @@ describe("App shell", () => {
     await expect($("h1=Catalogue")).toBeDisplayed();
   });
 
+  it("uses the theme the operating system asks for", async () => {
+    // Light and dark backgrounds from src/styles/tokens.css (#f8fafc and #0b1220).
+    const { dark, background } = await browser.execute(() => ({
+      dark: window.matchMedia("(prefers-color-scheme: dark)").matches,
+      background: getComputedStyle(document.body).backgroundColor,
+    }));
+    expect(background).toBe(dark ? "rgb(11, 18, 32)" : "rgb(248, 250, 252)");
+  });
+
+  // Opening with Enter is covered by app-shell.test.tsx: the driver's synthetic keys do not
+  // activate links. This checks what jsdom cannot: the focus marker the real webview draws.
+  it("marks the focused element visibly", async () => {
+    const outline = await browser.execute(() => {
+      const link = [...document.querySelectorAll<HTMLAnchorElement>("nav a")].find(
+        (a) => a.textContent?.trim() === "MP3 Splitter",
+      );
+      if (!link) return "no link";
+      // Focus as keyboard navigation does, so :focus-visible applies.
+      link.focus({ focusVisible: true } as FocusOptions);
+      const style = getComputedStyle(link);
+      return `${link.matches(":focus-visible")} ${style.outlineStyle} ${style.outlineWidth}`;
+    });
+    expect(outline).toBe("true solid 2px");
+  });
+
   it("shows the About dialog with the FFmpeg notice", async () => {
     await $("button=About Desktop Toolkits").click();
     const dialog = await $('[role="dialog"]');
     await dialog.waitForDisplayed();
-    await expect(dialog).toHaveText(expect.stringContaining("Version 0.1.0"));
+    await expect(dialog).toHaveText(expect.stringContaining(`Version ${appVersion}`));
     await expect(dialog).toHaveText(
       expect.stringContaining("GNU Lesser General Public License version 2.1 or later"),
     );

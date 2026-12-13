@@ -1,6 +1,7 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { AudioInfo, PlanView, SplitResult } from "@/lib/ipc";
+import { formatClock } from "@/lib/format";
+import type { AudioInfo, PlanView, SplitProgress, SplitResult } from "@/lib/ipc";
 import type { FileDropEvent } from "@/lib/ipc/system";
 import { mockTauri } from "@/test/tauri";
 import { Mp3SplitterPage } from "./mp3-splitter-page";
@@ -125,7 +126,11 @@ describe("MP3 splitter", () => {
 
     const details = screen.getByRole("region", { name: "File details" });
     expect(details).toHaveTextContent("concert.mp3");
-    expect(details).toHaveTextContent("44.1 kHz · 128 kb/s · Stereo · Night Owls — Live");
+    const duration = formatClock(concert.durationSecs, { centiseconds: false });
+    expect(details).toHaveTextContent(
+      `${duration} · 44.1 kHz · 128 kb/s · Stereo · Night Owls — Live`,
+    );
+    expect(details).toHaveTextContent("Harbour Session");
     expect(details).toHaveTextContent("Has cover art");
     expect(calls.find((c) => c.cmd === "compute_peaks")?.args).toMatchObject({
       path: concert.path,
@@ -135,7 +140,7 @@ describe("MP3 splitter", () => {
     expect(splitButton()).toBeDisabled();
     expect(screen.getByText("Add at least one marker.")).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(
-      "Cuts land on MP3 frames, about 26 ms apart",
+      "Cuts land on MP3 frames, about 26 ms apart, so nothing is re-encoded. A segment may begin with a faint click.",
     );
   });
 
@@ -152,6 +157,9 @@ describe("MP3 splitter", () => {
     });
     await openConcert(user);
     await addMarkerAt(user, 300.4);
+    // The marker lands on the nearest frame boundary, and the list shows that boundary's time.
+    const firstRow = within(screen.getByRole("table", { name: "Segments" })).getAllByRole("row")[1];
+    expect(firstRow).toHaveAccessibleName(`Segment 1, 0:00.00 to ${formatClock(300 * FRAME)}`);
 
     const preview = await screen.findByRole("list", { name: "File name preview" });
     await waitFor(() => expect(preview).toHaveTextContent("concert - 02.mp3"));
@@ -381,5 +389,179 @@ describe("MP3 splitter", () => {
     await user.click(screen.getByRole("button", { name: "Open file…" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Not an MP3 file");
     expect(screen.getByRole("region", { name: "File details" })).toHaveTextContent("concert.mp3");
+  });
+});
+
+async function splitFails(error: SplitResult["error"], written: string[]) {
+  const { user } = setup({
+    execute_split: () => ({ status: "failed", written, conflicts: [], error }),
+  });
+  await openConcert(user);
+  await addMarkerAt(user, 300);
+  await waitFor(() => expect(splitButton()).toBeEnabled());
+  await user.click(splitButton());
+}
+
+/** Moves focus with Tab until the element named `name` has it. */
+async function tabTo(user: ReturnType<typeof userEvent.setup>, role: "button", name: string) {
+  const target = await screen.findByRole(role, { name });
+  for (let i = 0; i < 60 && document.activeElement !== target; i++) await user.tab();
+  expect(document.activeElement).toBe(target);
+}
+
+describe("MP3 splitter: opening, playback and progress", () => {
+  it("opens a single dropped file into an empty window", async () => {
+    const { calls } = setup();
+    await waitFor(() => expect(drops.handler).not.toBeNull());
+    drops.handler?.({ kind: "drop", paths: [concert.path] });
+
+    const details = await screen.findByRole("region", { name: "File details" });
+    expect(details).toHaveTextContent("concert.mp3");
+    expect(calls.find((c) => c.cmd === "probe_audio")?.args).toEqual({ path: concert.path });
+  });
+
+  it("says a file that was moved or deleted was not found", async () => {
+    const { user } = setup({
+      probe_audio: () => {
+        throw { code: "fileNotFound", message: "not found", detail: concert.path };
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Open an MP3 file, or drop one here" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("File not found");
+    expect(alert).toHaveTextContent("The file was moved or deleted. Choose it again.");
+  });
+
+  it("plays one segment from its start to its end", async () => {
+    const { user } = setup();
+    await openConcert(user);
+    await addMarkerAt(user, 300);
+    const row = within(screen.getByRole("table", { name: "Segments" })).getAllByRole("row")[2];
+    row.focus();
+    await user.keyboard("{Enter}");
+
+    expect(waveform.handle.playRange).toHaveBeenCalledWith(300 * FRAME, concert.durationSecs);
+  });
+
+  it("stops silence detection on cancel and suggests nothing", async () => {
+    let reject: (e: unknown) => void = () => {};
+    const { calls, user } = setup({
+      detect_silence: () => new Promise((_, r) => (reject = r)),
+      cancel_job: () => {
+        reject({ code: "cancelled", message: "cancelled", detail: null });
+        return null;
+      },
+    });
+    await openConcert(user);
+    await user.click(screen.getByRole("tab", { name: "Silence" }));
+    await user.click(screen.getByRole("button", { name: "Detect silence" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel detection" }));
+
+    expect(await screen.findByRole("button", { name: "Detect silence" })).toBeInTheDocument();
+    const jobId = calls.find((c) => c.cmd === "detect_silence")?.args.jobId;
+    expect(calls.filter((c) => c.cmd === "cancel_job").map((c) => c.args)).toContainEqual({
+      jobId,
+    });
+    expect(screen.queryByText(/suggested/)).not.toBeInTheDocument();
+  });
+
+  it("asks before suggested markers replace existing ones", async () => {
+    const { calls, user } = setup({
+      detect_silence: () => ({ spans: [], markers: [100 * FRAME, 600 * FRAME] }),
+    });
+    await openConcert(user);
+    await addMarkerAt(user, 300);
+    await user.click(screen.getByRole("tab", { name: "Silence" }));
+    await user.click(screen.getByRole("button", { name: "Detect silence" }));
+
+    const confirm = await screen.findByRole("dialog", { name: "Replace 1 marker?" });
+    expect(calls.some((c) => c.cmd === "detect_silence")).toBe(false);
+    await user.click(within(confirm).getByRole("button", { name: "Replace markers" }));
+    expect(await screen.findByText("2 markers suggested")).toBeInTheDocument();
+  });
+
+  it("shows the segment being written and the overall percentage", async () => {
+    let channel: { onmessage: (p: SplitProgress) => void } | undefined;
+    const { user } = setup({
+      execute_split: (args) => {
+        channel = args.onProgress as typeof channel;
+        return new Promise(() => {});
+      },
+    });
+    await openConcert(user);
+    await addMarkerAt(user, 300);
+    await waitFor(() => expect(splitButton()).toBeEnabled());
+    await user.click(splitButton());
+
+    const dialog = await screen.findByRole("dialog", { name: "Splitting concert.mp3" });
+    act(() =>
+      channel?.onmessage({
+        stage: "cutting",
+        segmentIndex: 2,
+        segmentCount: 5,
+        fileName: "concert - 02.mp3",
+        segmentFraction: 0.5,
+        overallFraction: 0.4,
+      }),
+    );
+    expect(dialog).toHaveTextContent("Cutting segment 2 of 5");
+    expect(dialog).toHaveTextContent("40%");
+  });
+
+  it("splits with the keyboard alone: open, two markers, split", async () => {
+    const { calls, user } = setup({
+      execute_split: () => ({
+        status: "completed",
+        written: ["a - 01.mp3", "a - 02.mp3", "a - 03.mp3"],
+        conflicts: [],
+        error: null,
+      }),
+    });
+    await tabTo(user, "button", "Open an MP3 file, or drop one here");
+    await user.keyboard("{Enter}");
+    await screen.findByRole("region", { name: "File details" });
+
+    await tabTo(user, "button", "Add marker at playhead");
+    waveform.time = 300 * FRAME;
+    await user.keyboard("{Enter}");
+    waveform.time = 600 * FRAME;
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(splitButton()).toHaveTextContent("Split into 3 files"));
+    await waitFor(() => expect(splitButton()).toBeEnabled());
+    await tabTo(user, "button", "Split into 3 files");
+    await user.keyboard("{Enter}");
+
+    await screen.findByRole("dialog", { name: "3 files written" });
+    const request = calls.find((c) => c.cmd === "execute_split")?.args.request;
+    expect((request as { markers: number[] }).markers).toEqual([300 * FRAME, 600 * FRAME]);
+  });
+});
+
+describe("MP3 splitter: failures", () => {
+  it("says the folder is not writable and lists no file", async () => {
+    await splitFails({ code: "folderNotWritable", message: "m", detail: "C:\\Music" }, []);
+    const dialog = await screen.findByRole("dialog", { name: "Folder is not writable" });
+    expect(dialog).toHaveTextContent("Choose a folder you can save files in.");
+    expect(dialog).toHaveTextContent("0 files were written.");
+    expect(within(dialog).queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it("reports a write failure, such as a full disk, with the files written", async () => {
+    await splitFails({ code: "internal", message: "No space left on device", detail: null }, [
+      "C:\\Music\\Live\\concert - 01.mp3",
+    ]);
+    const dialog = await screen.findByRole("dialog", { name: "Something went wrong" });
+    expect(dialog).toHaveTextContent("1 file was written. No partial file was left.");
+    expect(dialog).toHaveTextContent("concert - 01.mp3");
+  });
+
+  it("says the split failed in the media engine, with the files written so far", async () => {
+    await splitFails({ code: "engineFailed", message: "m", detail: "exit code 1" }, [
+      "C:\\Music\\Live\\concert - 01.mp3",
+    ]);
+    const dialog = await screen.findByRole("dialog", { name: "The split failed" });
+    expect(dialog).toHaveTextContent("The media engine reported an error.");
+    expect(dialog).toHaveTextContent("concert - 01.mp3");
   });
 });

@@ -119,8 +119,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_ffmpeg_beside_a_missing_sidecar_is_not_used() {
+        // Another FFmpeg in the app folder, working if one is available, must not stand in.
+        let dir = tempfile::tempdir().unwrap();
+        let other = dir
+            .path()
+            .join(format!("ffmpeg{}", std::env::consts::EXE_SUFFIX));
+        match std::env::var_os("MEDIA_CORE_FFMPEG") {
+            Some(real) => std::fs::copy(real, &other).map(drop).unwrap(),
+            None => std::fs::write(&other, b"stand-in").unwrap(),
+        }
+        let (ffmpeg, status) = check(&Engine::sidecar_path(dir.path())).await;
+        assert!(ffmpeg.is_none());
+        assert!(!status.available);
+    }
+
+    #[tokio::test]
     async fn a_working_engine_reports_its_version() {
         let Some(path) = std::env::var_os("MEDIA_CORE_FFMPEG") else {
+            // CI always provides the binary, so a missing one must fail there, not pass.
+            assert!(
+                std::env::var_os("CI").is_none(),
+                "MEDIA_CORE_FFMPEG must be set in CI"
+            );
             eprintln!("skipping: set MEDIA_CORE_FFMPEG to run this test");
             return;
         };

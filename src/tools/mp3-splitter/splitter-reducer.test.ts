@@ -203,9 +203,11 @@ describe("suggested and generated markers", () => {
     expect(s.markers[0]).toMatchObject({ frame: 310, suggested: true });
   });
 
-  it("generated interval markers are ordinary markers", () => {
-    const s = run([{ type: "markersReplaced", frames: [200, 400], suggested: false }], loaded());
+  it("generated interval markers are ordinary, editable markers", () => {
+    let s = run([{ type: "markersReplaced", frames: [200, 400], suggested: false }], loaded());
     expect(hasSuggestions(s)).toBe(false);
+    s = reducer(s, { type: "markerNudged", id: s.markers[0].id, delta: 1 });
+    expect(frames(s)).toEqual([201, 400]);
   });
 });
 

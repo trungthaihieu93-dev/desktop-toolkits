@@ -30,6 +30,18 @@ describe("MP3 splitter: a two-hour file", () => {
     // The window answers while idle on a two-hour waveform: zoom in, scroll, and seek.
     await $("aria/Zoom in").click();
     await $("aria/Zoom in").click();
+    // Zoomed in, the waveform is wider than its view and scrolls.
+    await browser.waitUntil(
+      async () =>
+        browser.execute(() => {
+          const host = document.querySelector('[aria-label^="Waveform of"] > div');
+          const scroll = host?.shadowRoot?.querySelector<HTMLElement>('[part~="scroll"]');
+          if (!scroll || scroll.scrollWidth <= scroll.clientWidth) return false;
+          scroll.scrollLeft = scroll.clientWidth;
+          return scroll.scrollLeft > 0;
+        }),
+      { timeout: 5_000, timeoutMsg: "the zoomed waveform does not scroll" },
+    );
     await clickWaveformAt(0.6);
     await browser.waitUntil(
       async () => !(await $('[aria-label^="Position 0:00.00 of"]').isExisting()),

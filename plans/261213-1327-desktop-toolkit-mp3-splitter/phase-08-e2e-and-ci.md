@@ -118,7 +118,7 @@ once the tests prove the specified behaviour.
 - [x] arm64 unit jobs written, non-blocking (not yet run on GitHub)
 - [x] Coverage artefacts and job summary for Rust and frontend, no thresholds (summary script checked on sample reports)
 - [ ] Ten-run pass rates recorded per system (needs the GitHub repository)
-- [ ] Every spec scenario mapped to a test; both changes archived; `spec:validate` green (mapping in `plans/reports/scenario-test-map.md`; archive waits for Linux E2E and the six-target FFmpeg build)
+- [ ] Every spec scenario mapped to a test (done: `plans/reports/scenario-test-map.md`, all automatable gaps closed); both changes archived (waits for Linux E2E and the six-target FFmpeg build); `spec:validate` green
 - [x] `docs/development.md` updated; required-checks list handed to the user
 
 ## Implementation Notes

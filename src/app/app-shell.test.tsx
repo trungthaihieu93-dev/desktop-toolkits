@@ -112,6 +112,17 @@ describe("AppShell", () => {
     expect(within(sidebar()).getByText("MP3 Splitter")).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("does not open the MP3 Splitter by its address while the engine is missing", async () => {
+    window.location.hash = "#/tools/mp3-splitter";
+    mockTauri({ engine_status: engineMissing });
+    render(<AppShell />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Media engine unavailable");
+    expect(
+      screen.queryByRole("button", { name: "Open an MP3 file, or drop one here" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("does not offer a tool that needs the engine while the engine is being checked", () => {
     mockTauri({ engine_status: () => new Promise(() => {}) });
     render(<AppShell />);
