@@ -34,7 +34,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config nasm gnupg xz-utils curl
+          sudo apt-get install -y build-essential pkg-config nasm gnupg xz-utils curl zlib1g-dev
 
       - name: Install build tools (macOS)
         if: runner.os == 'macOS'
@@ -47,7 +47,7 @@ jobs:
           msystem: ${{ matrix.msystem }}
           update: true
           install: make diffutils tar xz gnupg curl
-          pacboy: toolchain:p pkgconf:p
+          pacboy: toolchain:p pkgconf:p zlib:p
 
       - name: Install nasm (Windows x64)
         if: matrix.msystem == 'MINGW64'

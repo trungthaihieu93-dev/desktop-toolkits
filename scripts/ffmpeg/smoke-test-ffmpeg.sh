@@ -41,7 +41,9 @@ done
 for demuxer in mp3 nut; do
   if has -demuxers "$demuxer"; then pass "demuxer $demuxer"; else fail "missing demuxer $demuxer"; fi
 done
-if has -decoders mp3float; then pass "decoder mp3float"; else fail "missing decoder mp3float"; fi
+for decoder in mp3float mjpeg png; do
+  if has -decoders "$decoder"; then pass "decoder $decoder"; else fail "missing decoder $decoder"; fi
+done
 if has -encoders pcm_s16le; then pass "encoder pcm_s16le"; else fail "missing encoder pcm_s16le"; fi
 if has -filters silencedetect; then pass "filter silencedetect"; else fail "missing filter silencedetect"; fi
 
@@ -59,11 +61,11 @@ else
 case "$(uname -s)" in
   Linux)
     extra="$(ldd "$BIN" | awk '{print $1}' \
-      | grep -vE '^(linux-vdso\.so|linux-gate\.so|/lib.*/ld-linux|ld-linux|libc\.so|libm\.so|libpthread\.so|libdl\.so|librt\.so)' || true)"
+      | grep -vE '^(linux-vdso\.so|linux-gate\.so|/lib.*/ld-linux|ld-linux|libc\.so|libm\.so|libz\.so|libpthread\.so|libdl\.so|librt\.so)' || true)"
     ;;
   Darwin)
     extra="$(otool -L "$BIN" | tail -n +2 | awk '{print $1}' \
-      | grep -vE '^/usr/lib/libSystem\.B\.dylib$|^/System/Library/Frameworks/' || true)"
+      | grep -vE '^/usr/lib/libSystem\.B\.dylib$|^/usr/lib/libz\.1\.dylib$|^/System/Library/Frameworks/' || true)"
     ;;
   MINGW* | CLANG* | UCRT* | MSYS* | CYGWIN*)
     extra="$("$tool" -p "$BIN" | awk '/DLL Name:/ {print tolower($3)}' \
