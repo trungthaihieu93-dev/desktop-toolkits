@@ -216,7 +216,7 @@ fn ffmpeg_command_lines() -> String {
         .args([
             "-NoProfile",
             "-Command",
-            "Get-CimInstance Win32_Process -Filter \"Name LIKE 'ffmpeg%'\" | ForEach-Object { $_.CommandLine }",
+            "Get-CimInstance Win32_Process -Filter \"Name LIKE '%ffmpeg%'\" | ForEach-Object { $_.CommandLine }",
         ])
         .output();
     #[cfg(not(windows))]
@@ -226,17 +226,19 @@ fn ffmpeg_command_lines() -> String {
     String::from_utf8_lossy(&out.expect("process list is readable").stdout).into_owned()
 }
 
+/// Polls `condition` until it holds or `limit` of wall-clock time has passed. The limit counts the
+/// time the condition itself takes: listing processes on Windows can take seconds.
 async fn wait_for(mut condition: impl FnMut() -> bool, limit: Duration) -> bool {
-    let step = Duration::from_millis(100);
-    let mut waited = Duration::ZERO;
-    while waited < limit {
+    let deadline = std::time::Instant::now() + limit;
+    loop {
         if condition() {
             return true;
         }
-        tokio::time::sleep(step).await;
-        waited += step;
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    condition()
 }
 
 #[tokio::test(flavor = "multi_thread")]
