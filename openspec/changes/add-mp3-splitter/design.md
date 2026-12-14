@@ -31,7 +31,10 @@ phases 4 to 8. The research behind these decisions is in that plan's `research/`
   hour-long file took about 1.6 s per segment, against 2.3 s for all five cuts in one pass).
   Cuts go into FFmpeg's NUT container, because FFmpeg cannot reopen an MP3 holding a single frame.
   A second stream-copy pass per file then adds the source's tags and cover art (cover art does not
-  survive output-side seeking), the title and the track number.
+  survive output-side seeking), the title and the track number. The MP3 muxer needs the cover
+  picture's size, which only decoding finds, so the sidecar includes the JPEG and PNG decoders
+  (zlib for PNG). A cover in another format makes the split fail with a media engine error; the
+  user accepted JPEG and PNG only.
 - **Snap in Rust, show snapped times.** Markers are snapped to the nearest multiple of
   `samples_per_frame / sample_rate` (1152 samples per frame for MPEG-1 Layer III, 576 for
   MPEG-2 and 2.5) before anything runs, so what the UI shows is what gets cut.

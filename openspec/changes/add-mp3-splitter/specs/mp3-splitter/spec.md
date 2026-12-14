@@ -271,7 +271,8 @@ No two outputs of one split SHALL share a name when compared without regard to l
 ### Requirement: Tags, track numbers and cover art
 
 Every segment SHALL carry the source's tags and cover art, a track number of the form n/total,
-and a title equal to its output file name without the extension.
+and a title equal to its output file name without the extension. Cover art is supported as JPEG
+or PNG, the picture formats ID3v2 recommends.
 
 #### Scenario: Tagged segments
 
