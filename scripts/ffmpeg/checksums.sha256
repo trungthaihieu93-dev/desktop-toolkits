@@ -1,2 +1,6 @@
-# SHA256 of each published dtk-ffmpeg binary, written by the ffmpeg-build workflow's publish job.
-# Format: <sha256>  <file name>. Empty until the first release of the current FFmpeg revision.
+a2bfd96c3600ccc72e3ed8ec1b0d3c0efcff090427018b1a1a040b579ae426df  dtk-ffmpeg-aarch64-apple-darwin
+1537fefc69b27c686cbc379c580976a0de03b68751a31c3942f165dda12d399f  dtk-ffmpeg-aarch64-pc-windows-msvc.exe
+8e53a8e223e7819419f24b48791c16f124db3b002a2a193768c301bc8325ff4b  dtk-ffmpeg-aarch64-unknown-linux-gnu
+34c750e814598d64f0310c23ce2d4f8b602e7bd6e0016f0756b5450b6a773207  dtk-ffmpeg-x86_64-apple-darwin
+603243c8d49697c06d814cd5aa56ebded0544f969e0529e9bea44cf4fed1006d  dtk-ffmpeg-x86_64-pc-windows-msvc.exe
+58667df85f4430fc02b013788b3ff212c04c86beae9fd485eece08c9089c8fa1  dtk-ffmpeg-x86_64-unknown-linux-gnu

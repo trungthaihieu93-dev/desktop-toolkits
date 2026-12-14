@@ -105,13 +105,13 @@ make every CI job that compiles the app fetch it.
 ## Todo
 
 - [x] Version, revision, source checksum and release key committed; signature verified in the build script (verified by hand with the same gpg check)
-- [ ] Build script produces a static binary for each of the six targets (written; first run needs the GitHub repository)
-- [ ] Clean-runner smoke test passes for each target, including the dependency listing (script verified locally: it rejects the GPL development build)
-- [ ] Release `ffmpeg-<version>-<rev>` holds binaries, checksums, source tarball, flags file, build script and build info
-- [ ] Workflow refuses to overwrite an existing release
+- [x] Build script produces a static binary for each of the six targets (release `ffmpeg-9.1-5`)
+- [x] Clean-runner smoke test passes for each target, including the dependency listing and `cargo test -p media-core` against the binary
+- [x] Release `ffmpeg-<version>-<rev>` holds binaries, checksums, source tarball, flags file, build script and build info (`ffmpeg-9.1-5`; checksums committed)
+- [ ] Workflow refuses to overwrite an existing release (the check is in the publish job; not yet exercised)
 - [x] Fetch script verifies checksums and rejects a tampered file (tested by corrupting one byte)
-- [ ] `externalBin` registered and CI fetch steps added in the same commit; `lint` and `unit` jobs green (registered and wired; green needs the first release and its committed checksums)
-- [ ] Binary size per target recorded in this phase file
+- [ ] `externalBin` registered and CI fetch steps added in the same commit; `lint` and `unit` jobs green (checksums committed; green waits for the first CI run on the pull request)
+- [x] Binary size per target recorded in this phase file (see notes)
 
 ## Verification
 
@@ -160,3 +160,26 @@ and CI stays green after the sidecar is registered.
   [UNVERIFIED] as a runner label.
 - Registering the sidecar made the app crate require it at build time (confirmed: the build fails
   without it), so the `lint` and `unit` jobs fetch it through the shared setup action.
+
+## First release notes
+
+Release `ffmpeg-9.1-5` is the first that passed every build and smoke job. Revisions 1 to 4 were
+tagged but never published; each failed run found a real problem:
+
+1. macOS `/bin/bash` 3.2 has no `mapfile` and no `sha256sum`; MSYS2 cannot `mkdir -m 700`.
+2. MSYS2's CLANGARM64 environment has no gcc (configure needs `--cc=clang`); its `uname` is
+   `CLANGARM64_NT`, and GNU objdump may not read arm64 executables (the smoke test now prefers
+   `llvm-objdump`).
+3. configure ignores unknown component names silently: the raw PCM muxer is `pcm_s16le` to
+   configure and `s16le` at run time. The build script now rejects unknown names.
+4. Cover art needs the JPEG and PNG decoders (the mp3 muxer needs the picture's size), so zlib
+   is linked: statically on Windows, the system library on Linux and macOS. The process check
+   in the safety test never matched `dtk-ffmpeg` on Windows.
+
+Binary sizes (stripped): x86_64-unknown-linux-gnu 1,538,576 B; aarch64-unknown-linux-gnu
+1,485,224 B; x86_64-apple-darwin 1,443,496 B; aarch64-apple-darwin 1,327,704 B;
+x86_64-pc-windows-msvc 1,514,496 B; aarch64-pc-windows-msvc 1,289,216 B.
+
+With the released Windows x64 binary, the whole Rust workspace and all 14 end-to-end tests pass
+locally; the two-hour file opens in 0.7 s, draws its waveform in 4.2 s and splits into 20 parts in
+2.5 s (debug app build).

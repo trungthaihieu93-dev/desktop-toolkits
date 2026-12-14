@@ -5,7 +5,7 @@ Steps and verification commands are in
 
 ## 1. Bundled FFmpeg (phase-04-ffmpeg-sidecar-provisioning.md)
 
-- [ ] 1.1 Minimal LGPL FFmpeg built for six targets with mp3 and silencedetect; verify with the clean-runner smoke test per target
+- [x] 1.1 Minimal LGPL FFmpeg built for six targets with mp3 and silencedetect; verify with the clean-runner smoke test per target (release `ffmpeg-9.1-5`)
 - [x] 1.2 Fetch script with checksum verification; verify it rejects a tampered binary
 
 ## 2. Media core (phase-05-media-core-engine.md)
