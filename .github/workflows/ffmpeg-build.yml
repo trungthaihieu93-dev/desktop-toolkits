@@ -1,0 +1,166 @@
+name: FFmpeg sidecar
+
+# Builds the bundled FFmpeg for every release target from the pinned, signature-verified source,
+# smoke-tests each binary on a clean runner, and publishes them to the release
+# ffmpeg-<version>-<revision> named in scripts/ffmpeg/ffmpeg-version.conf. A published release is
+# never replaced: rebuilding means raising FFMPEG_REVISION.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["ffmpeg-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest, msystem: MINGW64 }
+          - { target: aarch64-pc-windows-msvc, os: windows-11-arm, msystem: CLANGARM64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install build tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config nasm gnupg xz-utils curl zlib1g-dev
+
+      - name: Install build tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install nasm
+
+      - name: Install build tools (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: make diffutils tar xz gnupg curl
+          pacboy: toolchain:p pkgconf:p zlib:p
+
+      - name: Install nasm (Windows x64)
+        if: matrix.msystem == 'MINGW64'
+        shell: msys2 {0}
+        run: pacman -S --noconfirm --needed mingw-w64-x86_64-nasm
+
+      - name: Build (Linux and macOS)
+        if: runner.os != 'Windows'
+        run: bash scripts/ffmpeg/build-ffmpeg.sh "${{ matrix.target }}" dist-ffmpeg
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: bash scripts/ffmpeg/build-ffmpeg.sh "${{ matrix.target }}" dist-ffmpeg
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffmpeg-${{ matrix.target }}
+          path: dist-ffmpeg/
+          if-no-files-found: error
+
+  smoke:
+    name: smoke (${{ matrix.target }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-15-intel }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest, msystem: MINGW64 }
+          - { target: aarch64-pc-windows-msvc, os: windows-11-arm, msystem: CLANGARM64 }
+    # A different runner from the build, so a dependency on the build toolchain shows up.
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ffmpeg-${{ matrix.target }}
+          path: dist-ffmpeg
+
+      - name: Install objdump for the dependency check (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: ${{ matrix.msystem }}
+          install: binutils
+          pacboy: llvm:p
+
+      - name: Smoke test (Linux and macOS)
+        if: runner.os != 'Windows'
+        run: |
+          chmod +x dist-ffmpeg/dtk-ffmpeg-*
+          bash scripts/ffmpeg/smoke-test-ffmpeg.sh "dist-ffmpeg/dtk-ffmpeg-${{ matrix.target }}"
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: bash scripts/ffmpeg/smoke-test-ffmpeg.sh "dist-ffmpeg/dtk-ffmpeg-${{ matrix.target }}.exe"
+
+      - name: Run the media-core tests against the binary
+        shell: bash
+        run: |
+          rustup toolchain install
+          ext=""; case "${{ matrix.target }}" in *windows*) ext=".exe" ;; esac
+          export MEDIA_CORE_FFMPEG="$GITHUB_WORKSPACE/dist-ffmpeg/dtk-ffmpeg-${{ matrix.target }}$ext"
+          cargo test -p media-core
+
+  publish:
+    name: publish
+    needs: smoke
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ffmpeg-*
+          path: dist
+          merge-multiple: true
+
+      - name: Assemble the release
+        run: |
+          source scripts/ffmpeg/ffmpeg-version.conf
+          tag="ffmpeg-$FFMPEG_VERSION-$FFMPEG_REVISION"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "$tag" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match $tag from ffmpeg-version.conf" >&2
+            exit 1
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          # The exact source the binaries were built from, as FFmpeg's licence checklist requires.
+          curl -sSfL -o "dist/ffmpeg-$FFMPEG_VERSION.tar.xz" "$FFMPEG_SOURCE_URL"
+          echo "$FFMPEG_SOURCE_SHA256  dist/ffmpeg-$FFMPEG_VERSION.tar.xz" | sha256sum -c -
+          cp scripts/ffmpeg/configure-flags.txt scripts/ffmpeg/build-ffmpeg.sh dist/
+          (cd dist && sha256sum dtk-ffmpeg-* > checksums.sha256)
+          cat dist/checksums.sha256
+          test "$(wc -l < dist/checksums.sha256)" -eq 6
+
+      - name: Publish (never replaces an existing release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists. Raise FFMPEG_REVISION to rebuild." >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" dist/* --target "$GITHUB_SHA" \
+            --title "FFmpeg sidecar $RELEASE_TAG" \
+            --notes "LGPL 2.1+ audio-only FFmpeg build for Desktop Toolkits. Source, configure flags, build script and checksums are attached. Commit checksums.sha256 to scripts/ffmpeg/."

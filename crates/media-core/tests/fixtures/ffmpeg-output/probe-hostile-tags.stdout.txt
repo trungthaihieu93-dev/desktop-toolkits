@@ -1,0 +1,5 @@
+;FFMETADATA1
+title=../../evil
+artist=a/b\\c
+album=CON
+encoder=Lavf63.16.100

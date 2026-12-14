@@ -1,0 +1,4 @@
+[in#0 @ 0000019677209d00] Failed to find two consecutive MPEG audio frames.
+[in#0 @ 0000019677158fc0] Error opening input: Invalid data found when processing input
+Error opening input file not-an-mp3.mp3.
+Error opening input files: Invalid data found when processing input

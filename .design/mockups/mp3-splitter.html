@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mockup: MP3 splitter — Desktop Toolkits</title>
+    <!-- The real token and font files the app uses. Theme follows the browser/system setting. -->
+    <link rel="stylesheet" href="../../src/styles/fonts.css" />
+    <link rel="stylesheet" href="../../src/styles/tokens.css" />
+    <link rel="stylesheet" href="mockup.css" />
+    <style>
+      .splitter {
+        padding: 16px 24px 24px;
+        gap: 16px;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      .main {
+        min-height: 0;
+      }
+      .file-bar,
+      .wave-panel {
+        flex: none;
+      }
+      .file-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+      }
+      .file-bar .name {
+        font-weight: 600;
+      }
+      .cover {
+        width: 32px;
+        height: 32px;
+        border-radius: 4px;
+        background: linear-gradient(135deg, var(--primary), var(--marker-suggested));
+        margin-left: auto;
+      }
+      .wave-panel {
+        padding: 0;
+        overflow: hidden;
+      }
+      .ruler {
+        display: flex;
+        justify-content: space-between;
+        padding: 6px 12px 2px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+      }
+      .wave-area {
+        position: relative;
+        height: clamp(120px, 22vh, 220px);
+        margin: 0 12px;
+        background: var(--wave-canvas);
+      }
+      .window.is-editor .wave-area {
+        height: var(--wave-h, 170px);
+      }
+      .wave-area svg.wave {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .segment-highlight {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: var(--segment-highlight);
+      }
+      .marker {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: var(--marker);
+        transform: translateX(-1px);
+      }
+      .marker.suggested {
+        background: none;
+        border-left: 2px dashed var(--marker-suggested);
+      }
+      .playhead {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: var(--playhead);
+      }
+      .handles {
+        position: relative;
+        height: 26px;
+        margin: 0 12px;
+      }
+      .handle {
+        position: absolute;
+        top: 3px;
+        transform: translateX(-50%);
+        min-width: 22px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 4px;
+        font: 600 12px/20px var(--font-sans);
+        text-align: center;
+        background: var(--marker);
+        color: var(--card);
+      }
+      .handle.suggested {
+        background: var(--card);
+        color: var(--marker-suggested);
+        border: 2px dashed var(--marker-suggested);
+        line-height: 16px;
+      }
+      .handle.is-selected {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+      .transport {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-top: 1px solid var(--border);
+      }
+      .readout {
+        font-size: 13px;
+      }
+      .spacer {
+        flex: 1;
+      }
+      .lower {
+        display: grid;
+        grid-template-columns: 3fr 2fr;
+        gap: 16px;
+        min-height: 320px;
+        flex: 1;
+      }
+      .lower > .panel {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .table-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
+      .output .preview-field {
+        flex: 1 1 auto;
+        min-height: 64px;
+      }
+      .output .preview {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
+      .split-row {
+        flex: none;
+      }
+      .tabs {
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        background: var(--muted);
+        border-radius: 8px;
+      }
+      .tab {
+        height: 28px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted-foreground);
+        font: 500 13px/18px var(--font-sans);
+        cursor: pointer;
+      }
+      .tab[aria-selected="true"] {
+        background: var(--card);
+        color: var(--foreground);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+      }
+      .mode-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+        margin: 12px 0;
+        flex-wrap: wrap;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+      }
+      th {
+        text-align: left;
+        font: 500 12px/16px var(--font-sans);
+        color: var(--muted-foreground);
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--border);
+      }
+      td {
+        padding: 0 8px;
+        height: 28px;
+        border-bottom: 1px solid var(--border);
+      }
+      tr.is-selected td {
+        background: var(--accent);
+        color: var(--accent-foreground);
+      }
+      td.num,
+      th.num {
+        text-align: right;
+      }
+      .tag {
+        font-size: 12px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        border: 1px dashed var(--marker-suggested);
+        color: var(--marker-suggested);
+      }
+      .notice {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+      }
+      .notice .icon {
+        color: var(--warning);
+        width: 14px;
+        height: 14px;
+        margin-top: 1px;
+      }
+      .output {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .row .input {
+        flex: 1;
+      }
+      .preview {
+        margin: 0;
+        padding: 6px 10px;
+        list-style: none;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--muted);
+        font-size: 13px;
+      }
+      .split-row {
+        margin-top: auto;
+        display: flex;
+        justify-content: flex-end;
+      }
+      .drop {
+        flex: 1;
+        margin: 16px 24px 24px;
+        border: 2px dashed var(--input);
+        border-radius: var(--radius);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-align: center;
+      }
+      .drop.is-over {
+        border-color: var(--primary);
+        background: var(--accent);
+      }
+      .drop .icon-lg {
+        width: 28px;
+        height: 28px;
+        color: var(--muted-foreground);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="mockup-intro">
+      <h1>MP3 splitter</h1>
+      <p>
+        Static mockup of the editing view at 1200 × 800, followed by the main states. Switch your
+        system or browser to dark appearance to see the dark theme. Screen document:
+        <code>.design/screens/mp3-splitter.md</code>.
+      </p>
+    </header>
+
+    <h2 class="mockup-label">
+      Ready, with two placed markers and one suggestion (segment 2 selected)
+    </h2>
+    <div class="window is-editor" id="editor" style="height: 800px">
+      <nav class="sidebar" aria-label="Tools">
+        <div class="brand">Desktop Toolkits</div>
+        <a class="nav-item" href="#">Catalogue</a>
+        <div class="nav-group" role="group" aria-label="Multimedia">
+          <div class="nav-heading">Multimedia</div>
+          <a class="nav-item is-current" href="#" aria-current="page">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="6" cy="6" r="3" />
+              <circle cx="6" cy="18" r="3" />
+              <path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
+            </svg>
+            MP3 Splitter
+          </a>
+        </div>
+        <button class="nav-item nav-bottom" type="button">About Desktop Toolkits</button>
+      </nav>
+      <main class="main">
+        <div class="page-header with-action">
+          <div>
+            <h1 class="page-title">MP3 Splitter</h1>
+            <p class="muted">Split an MP3 into parts without re-encoding.</p>
+          </div>
+          <button class="btn btn-outline" type="button" title="Open file… (Ctrl+O)">
+            Open file…
+          </button>
+        </div>
+        <section class="content splitter">
+          <div class="panel file-bar">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 18V5l12-2v13" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="18" cy="16" r="3" />
+            </svg>
+            <span class="name">concert.mp3</span>
+            <span class="muted tabular"
+              >1:12:41 · 44.1 kHz · 320 kb/s · Stereo · Night Owls — Live at the Harbour</span
+            >
+            <span class="cover" role="img" aria-label="Cover art"></span>
+          </div>
+
+          <div class="panel wave-panel">
+            <div class="ruler tabular" aria-hidden="true">
+              <span>0:00</span><span>10:00</span><span>20:00</span><span>30:00</span
+              ><span>40:00</span><span>50:00</span><span>1:00:00</span><span>1:12:41</span>
+            </div>
+            <div class="wave-area" role="img" aria-label="Waveform of concert.mp3">
+              <div class="segment-highlight" style="left: 13.76%; width: 15.3%"></div>
+              <svg class="wave" id="wave" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div class="marker" style="left: 13.76%"></div>
+              <div class="marker" style="left: 29.06%"></div>
+              <div class="marker suggested" style="left: 61.4%"></div>
+              <div class="playhead" style="left: 22%"></div>
+            </div>
+            <div class="handles">
+              <span
+                class="handle"
+                style="left: 13.76%"
+                role="slider"
+                aria-label="Marker 2"
+                aria-valuetext="10:00.03"
+                >2</span
+              >
+              <span
+                class="handle is-selected"
+                style="left: 29.06%"
+                role="slider"
+                aria-label="Marker 3"
+                aria-valuetext="21:07.43"
+                tabindex="0"
+                >3</span
+              >
+              <span
+                class="handle suggested"
+                style="left: 61.4%"
+                role="slider"
+                aria-label="Suggested marker"
+                aria-valuetext="44:38.12"
+                >Suggested</span
+              >
+            </div>
+            <div class="transport">
+              <button
+                class="btn btn-primary btn-icon"
+                type="button"
+                aria-label="Play"
+                title="Play (Space)"
+              >
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 3l14 9-14 9V3z" />
+                </svg>
+              </button>
+              <span class="readout tabular" role="status">0:16:00.00 / 1:12:41.00</span>
+              <button class="btn btn-outline" type="button" title="Add marker at playhead (M)">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Marker
+              </button>
+              <span class="spacer"></span>
+              <button
+                class="btn btn-ghost btn-icon"
+                type="button"
+                aria-label="Zoom out"
+                title="Zoom out (Ctrl+−)"
+              >
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+              </button>
+              <button
+                class="btn btn-ghost btn-icon"
+                type="button"
+                aria-label="Zoom in"
+                title="Zoom in (Ctrl+=)"
+              >
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+              <button class="btn btn-ghost" type="button" title="Fit whole file (Ctrl+0)">
+                Fit
+              </button>
+            </div>
+          </div>
+
+          <div class="lower">
+            <div class="panel panel-pad">
+              <div class="tabs" role="tablist" aria-label="How to place markers">
+                <button class="tab" role="tab" aria-selected="false" type="button">Manual</button>
+                <button class="tab" role="tab" aria-selected="true" type="button">Silence</button>
+                <button class="tab" role="tab" aria-selected="false" type="button">Interval</button>
+              </div>
+              <div class="mode-row">
+                <label class="field"
+                  ><span class="label">Threshold</span
+                  ><span class="input-unit"
+                    ><input
+                      class="input tabular"
+                      style="width: 72px"
+                      value="-50"
+                      aria-label="Silence threshold in decibels"
+                    />
+                    dB</span
+                  ></label
+                >
+                <label class="field"
+                  ><span class="label">Minimum silence</span
+                  ><span class="input-unit"
+                    ><input
+                      class="input tabular"
+                      style="width: 72px"
+                      value="1.5"
+                      aria-label="Minimum silence in seconds"
+                    />
+                    s</span
+                  ></label
+                >
+                <button class="btn btn-outline" type="button">Detect silence</button>
+                <span class="spacer"></span>
+                <span class="muted">1 marker suggested</span>
+                <button class="btn btn-outline" type="button">Accept all</button>
+                <button class="btn btn-ghost" type="button">Discard all</button>
+              </div>
+              <div class="table-scroll" tabindex="0">
+                <table aria-label="Segments">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Start</th>
+                      <th>End</th>
+                      <th class="num">Length</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>0:00:00.00</td>
+                      <td>0:10:00.03</td>
+                      <td class="num">10:00.03</td>
+                      <td></td>
+                    </tr>
+                    <tr class="is-selected">
+                      <td>2</td>
+                      <td>0:10:00.03</td>
+                      <td>0:21:07.43</td>
+                      <td class="num">11:07.40</td>
+                      <td></td>
+                    </tr>
+                    <tr>
+                      <td>3</td>
+                      <td>0:21:07.43</td>
+                      <td>0:44:38.12</td>
+                      <td class="num">23:30.69</td>
+                      <td><span class="tag">Suggested</span></td>
+                    </tr>
+                    <tr>
+                      <td>4</td>
+                      <td>0:44:38.12</td>
+                      <td>1:12:41.00</td>
+                      <td class="num">28:02.88</td>
+                      <td></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="notice" role="note">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 16v-4M12 8h.01" />
+                </svg>
+                Cuts land on MP3 frames, about 26 ms apart, so nothing is re-encoded. A segment may
+                begin with a faint click.
+              </p>
+            </div>
+
+            <div class="panel panel-pad output">
+              <h2 class="section-title">Output</h2>
+              <div class="field">
+                <span class="label">Folder</span>
+                <div class="row">
+                  <input
+                    class="input"
+                    value="C:\Music\Live"
+                    readonly
+                    aria-label="Output folder"
+                  /><button class="btn btn-outline" type="button">Change…</button>
+                </div>
+              </div>
+              <label class="field">
+                <span class="label">File name template</span>
+                <input class="input" value="{name} - {index:02}" />
+                <span class="help"
+                  >Tokens: {name} {title} {artist} {album} {index} {count} {start}</span
+                >
+              </label>
+              <div class="field preview-field">
+                <span class="label">Preview</span>
+                <ul class="preview tabular" aria-label="File name preview">
+                  <li>concert - 01.mp3</li>
+                  <li>concert - 02.mp3</li>
+                  <li>concert - 03.mp3</li>
+                  <li>concert - 04.mp3</li>
+                </ul>
+              </div>
+              <div class="split-row" style="align-items: center; gap: 12px">
+                <span class="help" id="split-why"
+                  >Accept or discard the suggested marker first.</span
+                ><button
+                  class="btn btn-primary"
+                  type="button"
+                  disabled
+                  aria-describedby="split-why"
+                >
+                  Split into 4 files
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <h2 class="mockup-label">Empty state, with a file being dragged over the window</h2>
+    <div class="window" style="height: 420px">
+      <main class="main">
+        <div class="page-header">
+          <h1 class="page-title">MP3 Splitter</h1>
+          <p class="muted">Split an MP3 into parts without re-encoding.</p>
+        </div>
+        <div
+          class="drop is-over"
+          role="button"
+          tabindex="0"
+          aria-label="Open an MP3 file, or drop one here"
+        >
+          <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+          </svg>
+          <strong class="section-title">Drop an MP3 file here</strong>
+          <span class="muted">or</span>
+          <button class="btn btn-primary" type="button">Open file…</button>
+          <span class="caption muted">One file at a time.</span>
+        </div>
+      </main>
+    </div>
+
+    <h2 class="mockup-label">States</h2>
+    <div class="state-grid">
+      <div class="state-frame">
+        <div class="dialog" role="alertdialog" aria-label="Replace 2 existing files?">
+          <h2 class="section-title">Replace 2 existing files?</h2>
+          <p class="muted">These files already exist in C:\Music\Live and will be replaced.</p>
+          <ul class="file-list tabular">
+            <li>concert - 01.mp3</li>
+            <li>concert - 02.mp3</li>
+          </ul>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Go back</button
+            ><button class="btn btn-destructive" type="button">Replace 2 files</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="dialog" aria-label="Splitting concert.mp3">
+          <h2 class="section-title">Splitting concert.mp3</h2>
+          <p class="muted tabular" role="status">Writing file 2 of 4: concert - 02.mp3</p>
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Split progress"
+            aria-valuenow="38"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <span style="width: 38%"></span>
+          </div>
+          <p class="caption muted tabular">38%</p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="dialog" aria-label="4 files written">
+          <div class="dialog-header">
+            <svg class="icon icon-lg success-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <h2 class="section-title">4 files written</h2>
+          </div>
+          <ul class="file-list tabular">
+            <li><span>concert - 01.mp3</span><span class="muted">23.0 MB</span></li>
+            <li><span>concert - 02.mp3</span><span class="muted">25.6 MB</span></li>
+            <li><span>concert - 03.mp3</span><span class="muted">54.1 MB</span></li>
+            <li><span>concert - 04.mp3</span><span class="muted">64.5 MB</span></li>
+          </ul>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button
+            ><button class="btn btn-primary" type="button">Open folder</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="dialog" aria-label="Split cancelled">
+          <h2 class="section-title">Split cancelled</h2>
+          <p class="muted">2 files were written. No partial file was left.</p>
+          <ul class="file-list tabular">
+            <li>concert - 01.mp3</li>
+            <li>concert - 02.mp3</li>
+          </ul>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button
+            ><button class="btn btn-outline" type="button">Open folder</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame" style="flex-direction: column; align-items: stretch; gap: 12px">
+        <div class="alert alert-error" role="alert">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="m15 9-6 6M9 9l6 6" />
+          </svg>
+          <div>
+            <strong>Not an MP3 file</strong>
+            <p>“notes.mp3” does not contain MP3 audio. Choose a different file.</p>
+          </div>
+        </div>
+        <div class="alert alert-error" role="alert">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="m15 9-6 6M9 9l6 6" />
+          </svg>
+          <div>
+            <strong>This would overwrite the source file</strong>
+            <p>
+              Output “concert.mp3” is the file being split. Change the file name template or the
+              folder.
+            </p>
+          </div>
+        </div>
+        <div class="alert alert-warning" role="alert">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+            <path d="M12 9v4M12 17h.01" />
+          </svg>
+          <div>
+            <strong>Drop one file at a time</strong>
+            <p>Desktop Toolkits splits one MP3 at a time.</p>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame" style="flex-direction: column; align-items: stretch; gap: 12px">
+        <label class="field">
+          <span class="label">File name template</span>
+          <input class="input input-error" value="{name} {genre}" aria-invalid="true" />
+          <span class="help-error"
+            >Unknown token {genre}. Use one of: {name} {title} {artist} {album} {index} {count}
+            {start}</span
+          >
+        </label>
+        <div class="panel panel-pad">
+          <div class="tabs" role="tablist" aria-label="How to place markers">
+            <button class="tab" role="tab" aria-selected="false" type="button">Manual</button>
+            <button class="tab" role="tab" aria-selected="false" type="button">Silence</button>
+            <button class="tab" role="tab" aria-selected="true" type="button">Interval</button>
+          </div>
+          <div class="mode-row">
+            <label class="field"
+              ><span class="label"><input type="radio" name="iv" checked /> Every</span
+              ><span class="input-unit"
+                ><input class="input tabular" style="width: 56px" value="10" aria-label="Minutes" />
+                min
+                <input class="input tabular" style="width: 56px" value="0" aria-label="Seconds" />
+                s</span
+              ></label
+            >
+            <label class="field"
+              ><span class="label"><input type="radio" name="iv" /> Equal parts</span
+              ><input
+                class="input tabular"
+                style="width: 72px"
+                value="3"
+                aria-label="Number of parts"
+                disabled
+            /></label>
+            <button class="btn btn-outline" type="button">Generate markers</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Optional size check: open with #960x640 to render the editor at the minimum window size.
+      const size = location.hash.match(/^#(\d+)x(\d+)$/);
+      if (size) {
+        const editor = document.getElementById("editor");
+        editor.style.width = size[1] + "px";
+        editor.style.height = size[2] + "px";
+        editor.style.setProperty("--wave-h", Math.max(120, Math.round(size[2] * 0.2)) + "px");
+      }
+      // Draw a deterministic placeholder waveform for the mockup.
+      const svg = document.getElementById("wave");
+      const bars = 600,
+        played = 0.22;
+      let seed = 7;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const ns = "http://www.w3.org/2000/svg";
+      svg.setAttribute("viewBox", `0 0 ${bars} 100`);
+      for (let i = 0; i < bars; i++) {
+        const t = i / bars;
+        const quiet = [0.1376, 0.2906, 0.614].some((m) => Math.abs(t - m) < 0.006);
+        const env = quiet ? 0.04 : 0.35 + 0.45 * Math.abs(Math.sin(t * 19)) * (0.6 + 0.4 * rand());
+        const h = Math.max(1, env * 92);
+        const r = document.createElementNS(ns, "rect");
+        r.setAttribute("x", i + 0.15);
+        r.setAttribute("width", 0.7);
+        r.setAttribute("y", 50 - h / 2);
+        r.setAttribute("height", h);
+        r.setAttribute("fill", t < played ? "var(--wave-progress)" : "var(--wave)");
+        svg.appendChild(r);
+      }
+    </script>
+  </body>
+</html>

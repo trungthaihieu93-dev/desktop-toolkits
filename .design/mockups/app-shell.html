@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mockup: app shell — Desktop Toolkits</title>
+    <!-- The real token and font files the app uses. Theme follows the browser/system setting. -->
+    <link rel="stylesheet" href="../../src/styles/fonts.css" />
+    <link rel="stylesheet" href="../../src/styles/tokens.css" />
+    <link rel="stylesheet" href="mockup.css" />
+  </head>
+  <body>
+    <header class="mockup-intro">
+      <h1>App shell</h1>
+      <p>
+        Static mockup at 1200 × 760. Switch your system or browser to dark appearance to see the
+        dark theme. Screen document: <code>.design/screens/app-shell.md</code>.
+      </p>
+    </header>
+
+    <h2 class="mockup-label">Catalogue</h2>
+    <div class="window" style="height: 560px">
+      <nav class="sidebar" aria-label="Tools">
+        <div class="brand">Desktop Toolkits</div>
+        <a class="nav-item is-current" href="#" aria-current="page">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <rect x="14" y="14" width="7" height="7" rx="1" />
+          </svg>
+          Catalogue
+        </a>
+        <div class="nav-group" role="group" aria-label="Multimedia">
+          <div class="nav-heading">Multimedia</div>
+          <a class="nav-item" href="#">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="6" cy="6" r="3" />
+              <circle cx="6" cy="18" r="3" />
+              <path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
+            </svg>
+            MP3 Splitter
+          </a>
+        </div>
+        <button class="nav-item nav-bottom" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4M12 8h.01" />
+          </svg>
+          About Desktop Toolkits
+        </button>
+      </nav>
+      <main class="main">
+        <div class="page-header">
+          <h1 class="page-title">Catalogue</h1>
+          <p class="muted">Small tools that each do one job.</p>
+        </div>
+        <section class="content">
+          <h2 class="caption-heading">Multimedia</h2>
+          <div class="card-grid">
+            <button class="tool-card" type="button">
+              <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="6" cy="6" r="3" />
+                <circle cx="6" cy="18" r="3" />
+                <path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
+              </svg>
+              <span class="section-title">MP3 Splitter</span>
+              <span class="muted">Split an MP3 into parts without re-encoding.</span>
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <h2 class="mockup-label">About dialog</h2>
+    <div class="window window-dimmed" style="height: 520px">
+      <div class="dialog" role="dialog" aria-label="About Desktop Toolkits" style="width: 520px">
+        <div class="dialog-header">
+          <div class="app-icon" aria-hidden="true">DT</div>
+          <div>
+            <h2 class="section-title">Desktop Toolkits</h2>
+            <p class="muted tabular">Version 0.1.0</p>
+          </div>
+        </div>
+        <h3 class="label">Third-party software</h3>
+        <p>
+          This app includes <strong>FFmpeg</strong>, licensed under the GNU Lesser General Public
+          License version 2.1 or later. FFmpeg is a trademark of Fabrice Bellard.
+        </p>
+        <div
+          class="licence"
+          tabindex="0"
+          role="region"
+          aria-label="GNU Lesser General Public License text"
+        >
+          GNU LESSER GENERAL PUBLIC LICENSE<br />Version 2.1, February 1999<br /><br />Copyright (C)
+          1991, 1999 Free Software Foundation, Inc. Everyone is permitted to copy and distribute
+          verbatim copies of this license document, but changing it is not allowed. …
+        </div>
+        <p><a href="#">FFmpeg source code for this version</a></p>
+        <p class="caption muted">
+          Inter typeface © The Inter Project Authors, SIL Open Font License 1.1.
+        </p>
+        <div class="dialog-actions">
+          <button class="btn btn-outline" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="mockup-label">Media engine unavailable</h2>
+    <div class="window" style="height: 360px">
+      <nav class="sidebar" aria-label="Tools">
+        <div class="brand">Desktop Toolkits</div>
+        <a class="nav-item is-current" href="#" aria-current="page">Catalogue</a>
+        <div class="nav-group" role="group" aria-label="Multimedia">
+          <div class="nav-heading">Multimedia</div>
+          <span
+            class="nav-item is-disabled"
+            aria-disabled="true"
+            title="The media engine is unavailable"
+            >MP3 Splitter</span
+          >
+        </div>
+      </nav>
+      <main class="main">
+        <div class="page-header">
+          <h1 class="page-title">Catalogue</h1>
+          <p class="muted">Small tools that each do one job.</p>
+        </div>
+        <section class="content">
+          <div class="alert alert-warning" role="alert">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+              <path d="M12 9v4M12 17h.01" />
+            </svg>
+            <div>
+              <strong>Media engine unavailable</strong>
+              <p>
+                The FFmpeg component bundled with Desktop Toolkits could not be started. Reinstall
+                the app to restore it.
+              </p>
+            </div>
+          </div>
+          <div class="card-grid">
+            <button
+              class="tool-card"
+              type="button"
+              disabled
+              title="The media engine is unavailable"
+            >
+              <span class="section-title">MP3 Splitter</span>
+              <span class="muted">Split an MP3 into parts without re-encoding.</span>
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

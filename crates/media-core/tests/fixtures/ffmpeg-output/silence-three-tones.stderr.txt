@@ -1,0 +1,19 @@
+Input #0, mp3, from 'three-tones.mp3':
+  Metadata:
+    encoder         : Lavf63.16.100
+  Duration: 00:00:13.00, start: 0.025057, bitrate: 96 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 44100 Hz, mono, fltp, 96 kb/s, start 0.025057
+Stream mapping:
+  Stream #0:0 -> #0:0 (mp3 (mp3float) -> pcm_s16le (native))
+Output #0, null, to 'pipe:':
+  Metadata:
+    encoder         : Lavf63.16.100
+  Stream #0:0: Audio: pcm_s16le, 44100 Hz, mono, s16, 705 kb/s
+    Metadata:
+      encoder         : Lavc63.24.100 pcm_s16le
+[Parsed_silencedetect_0 @ 0000024b0d28c880] silence_start: 3
+[Parsed_silencedetect_0 @ 0000024b0d28c880] silence_end: 5 | silence_duration: 2
+[Parsed_silencedetect_0 @ 0000024b0d28c880] silence_start: 8
+[Parsed_silencedetect_0 @ 0000024b0d28c880] silence_end: 10 | silence_duration: 2
+[out#0/null @ 0000024b0b2f98c0] video:0KiB audio:1120KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+size=N/A time=00:00:13.00 bitrate=N/A speed=1.48e+03x elapsed=0:00:00.00    

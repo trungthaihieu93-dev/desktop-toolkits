@@ -1,0 +1,5 @@
+;FFMETADATA1
+title=Harbour Session
+artist=Night Owls
+album=Live at the Harbour
+encoder=Lavf63.16.100

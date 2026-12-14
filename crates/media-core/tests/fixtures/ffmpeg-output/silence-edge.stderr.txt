@@ -1,0 +1,21 @@
+Input #0, mp3, from 'edge-silence.mp3':
+  Metadata:
+    encoder         : Lavf63.16.100
+  Duration: 00:00:12.00, start: 0.025057, bitrate: 96 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 44100 Hz, mono, fltp, 96 kb/s, start 0.025057
+Stream mapping:
+  Stream #0:0 -> #0:0 (mp3 (mp3float) -> pcm_s16le (native))
+Output #0, null, to 'pipe:':
+  Metadata:
+    encoder         : Lavf63.16.100
+  Stream #0:0: Audio: pcm_s16le, 44100 Hz, mono, s16, 705 kb/s
+    Metadata:
+      encoder         : Lavc63.24.100 pcm_s16le
+[Parsed_silencedetect_0 @ 00000216bd181d00] silence_start: 0
+[Parsed_silencedetect_0 @ 00000216bd181d00] silence_end: 1.999819 | silence_duration: 1.999819
+[Parsed_silencedetect_0 @ 00000216bd181d00] silence_start: 5
+[Parsed_silencedetect_0 @ 00000216bd181d00] silence_end: 7 | silence_duration: 2
+[Parsed_silencedetect_0 @ 00000216bd181d00] silence_start: 10
+[Parsed_silencedetect_0 @ 00000216bd181d00] silence_end: 12 | silence_duration: 2
+[out#0/null @ 00000216bd19d040] video:0KiB audio:1034KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+size=N/A time=00:00:12.00 bitrate=N/A speed=1.55e+03x elapsed=0:00:00.00    

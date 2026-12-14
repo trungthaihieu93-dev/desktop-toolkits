@@ -1,0 +1,15 @@
+[in#0/mp3 @ 00000283b1c07ec0] Estimating duration from bitrate, this may be inaccurate
+Input #0, mp3, from 'vbr-44k-no-xing.mp3':
+  Metadata:
+    title           : VBR without header
+    encoder         : Lavf63.16.100
+  Duration: 00:00:07.78, start: 0.000000, bitrate: 84 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 44100 Hz, stereo, fltp, 84 kb/s
+Stream mapping:
+Output #0, ffmetadata, to 'pipe:':
+  Metadata:
+    title           : VBR without header
+    encoder         : Lavf63.16.100
+[out#0/ffmetadata @ 00000283b1c2c0c0] video:0KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+[out#0/ffmetadata @ 00000283b1c2c0c0] Output file is empty, nothing was encoded
+size=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00    
