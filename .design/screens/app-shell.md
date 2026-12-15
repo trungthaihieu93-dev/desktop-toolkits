@@ -1,7 +1,6 @@
 # Screen: app shell
 
-Spec: `openspec/changes/add-app-shell/specs/app-shell/spec.md` (after archive:
-`openspec/specs/app-shell/spec.md`). Mockup: [`../mockups/app-shell.html`](../mockups/app-shell.html).
+Spec: `openspec/specs/app-shell/spec.md`. Mockup: [`../mockups/app-shell.html`](../mockups/app-shell.html).
 Rules: [`../DESIGN.md`](../DESIGN.md).
 
 ## Layout

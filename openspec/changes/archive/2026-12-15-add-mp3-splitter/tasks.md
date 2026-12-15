@@ -34,7 +34,7 @@ Steps and verification commands are in
 
 ## 5. End-to-end proof (phase-08-e2e-and-ci.md)
 
-- [ ] 5.1 Manual, silence and interval splits, cancel, conflict prompt and error cases on the real app; verify with the splitter E2E specs on Windows and Linux (passing on Windows; Linux waits for the first CI run)
+- [x] 5.1 Manual, silence and interval splits, cancel, conflict prompt and error cases on the real app; verify with the splitter E2E specs on Windows and Linux (passing on Windows and Linux in CI run 49245028807)
 
 ## Workflow follow-up
 

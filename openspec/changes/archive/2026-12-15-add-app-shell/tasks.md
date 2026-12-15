@@ -17,7 +17,7 @@ Steps and verification commands are in
 
 ## 3. End-to-end proof (phase-08-e2e-and-ci.md)
 
-- [ ] 3.1 Shell launch, catalogue, navigation and About dialog; verify with `e2e/specs/app-shell.spec.ts` on Windows and Linux (passing on Windows; Linux waits for the first CI run)
+- [x] 3.1 Shell launch, catalogue, navigation and About dialog; verify with `e2e/specs/app-shell.spec.ts` on Windows and Linux (passing on Windows and Linux in CI run 49245028807)
 
 ## Workflow follow-up
 

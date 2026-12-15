@@ -78,8 +78,7 @@ Long operations (peaks, silence detection, split) are jobs:
 number per file. All intermediate files are hidden temporaries (`.dtk-*.part`) in the output folder,
 removed whatever happens. A finished file reaches its final name through a hard link, which fails
 if the name exists, so an existing file is never replaced without permission, even one that
-appeared after planning. The OpenSpec design (`openspec/changes/add-mp3-splitter/design.md`, after
-archive `openspec/specs/mp3-splitter/`) records the measurements behind this.
+appeared after planning. The OpenSpec design (`openspec/changes/archive/2026-12-15-add-mp3-splitter/design.md`) records the measurements behind this.
 
 ## Frontend
 

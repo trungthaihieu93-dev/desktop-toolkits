@@ -1,7 +1,6 @@
 # Screen: MP3 splitter
 
-Spec: `openspec/changes/add-mp3-splitter/specs/mp3-splitter/spec.md` (after archive:
-`openspec/specs/mp3-splitter/spec.md`). Mockup:
+Spec: `openspec/specs/mp3-splitter/spec.md`. Mockup:
 [`../mockups/mp3-splitter.html`](../mockups/mp3-splitter.html). Rules: [`../DESIGN.md`](../DESIGN.md).
 
 ## Layout at 1200 × 800 (fits 960 × 640)
