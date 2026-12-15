@@ -24,9 +24,10 @@ document the release route.
 - The product name is "Desktop Toolkits". The user supplies the reverse-domain bundle
   identifier before the first tagged release; it cannot change afterwards without breaking
   existing installs.
-- The user has not yet decided who publishes the app, so the Windows signing route is open.
-  Azure Artifact Signing accepts organisations only in a fixed country list and individuals
-  only in the US or Canada; everyone else needs an OV certificate in a cloud HSM.
+- The bundle identifier is `com.innovation-labs.desktop-toolkits` (user, 2026-12-15).
+- The user publishes the app as an individual (2026-12-15). Azure Artifact Signing accepts
+  individuals only in the US or Canada, so unless the user lives there the Windows route is
+  an individual-validated certificate held in a cloud HSM; the user's country is still to confirm.
 - Steps 1 to 6 need no credentials. Steps 7 to 9 start when the credentials exist.
 - Tauri signs during bundling, so signing cannot be moved to a job that only handles
   finished artefacts. The controls below limit what runs beside the credentials instead.
@@ -111,7 +112,7 @@ document the release route.
 ## Todo
 
 - [ ] Licence text and notices bundled and shown in the About dialog
-- [ ] Bundle identifier supplied by the user and set
+- [x] Bundle identifier supplied by the user and set (`com.innovation-labs.desktop-toolkits`, 2026-12-15)
 - [ ] Release workflow: secretless `verify` job, approval-gated bundling, step-scoped secrets, pinned actions
 - [ ] Leak checks for test code pass on a release build
 - [ ] FFmpeg source tarball, flags file and build script attached to the release
