@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Phase 1: Specs and housekeeping"
-status: pending
+status: completed
 priority: P1
 effort: "1d"
 dependencies: []
@@ -93,11 +93,11 @@ OpenSpec changes before any code, as `AGENTS.md` requires.
 
 ## Todo
 
-- [ ] Tasks 3.1 and 5.1 ticked; both first-plan changes archived
-- [ ] `add-video-splitter` change with video-splitter and app-shell deltas
-- [ ] `add-media-converter` change
-- [ ] Scenario-test map rows added
-- [ ] `pnpm spec:validate` passes
+- [x] Tasks 3.1 and 5.1 ticked; both first-plan changes archived
+- [x] `add-video-splitter` change with video-splitter and app-shell deltas
+- [x] `add-media-converter` change
+- [x] Scenario-test map rows added
+- [x] `pnpm spec:validate` passes
 
 ## Verification
 

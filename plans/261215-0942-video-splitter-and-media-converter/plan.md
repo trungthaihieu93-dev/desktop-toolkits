@@ -1,7 +1,7 @@
 ---
 title: "Video splitter and media converter"
 description: "Add a video splitter and a media converter to Desktop Toolkits, backed by a second, LGPL video FFmpeg sidecar."
-status: pending
+status: in-progress
 priority: P1
 effort: "35d"
 branch: video-tools
@@ -72,7 +72,7 @@ Evidence: [researcher-01](./research/researcher-01-ffmpeg-video-sidecar.md),
 
 | # | Phase | Status |
 |---|-------|--------|
-| 1 | [Specs and housekeeping](./phase-01-start.md) | Pending |
+| 1 | [Specs and housekeeping](./phase-01-start.md) | Completed |
 | 2 | [Screen designs](./phase-02-screen-designs.md) | Pending |
 | 3 | [Video FFmpeg sidecar](./phase-03-video-ffmpeg-sidecar.md) | Pending |
 | 4 | [Media core: video splitting](./phase-04-media-core-video-splitting.md) | Pending |
