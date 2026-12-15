@@ -24,11 +24,14 @@ pub enum MediaError {
     #[error("the output folder is not writable: {0}")]
     OutputFolderNotWritable(PathBuf),
 
-    #[error("the split would overwrite the source file: {0}")]
+    #[error("the output would overwrite the source file: {0}")]
     WouldOverwriteSource(PathBuf),
 
     #[error("a file already exists at {0}")]
     NameConflict(PathBuf),
+
+    #[error("the disk is full: {0}")]
+    DiskFull(PathBuf),
 
     #[error("invalid file name template: {0}")]
     InvalidTemplate(String),

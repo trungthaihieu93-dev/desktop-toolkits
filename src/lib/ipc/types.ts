@@ -10,6 +10,7 @@ export type ErrorCode =
   | "folderNotWritable"
   | "wouldOverwriteSource"
   | "nameConflict"
+  | "diskFull"
   | "invalidTemplate"
   | "invalidMarkers"
   | "invalidSettings"

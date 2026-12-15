@@ -14,6 +14,7 @@ pub enum ErrorCode {
     FolderNotWritable,
     WouldOverwriteSource,
     NameConflict,
+    DiskFull,
     InvalidTemplate,
     InvalidMarkers,
     InvalidSettings,
@@ -79,7 +80,7 @@ impl From<MediaError> for AppError {
             .with_detail(path.display().to_string()),
             MediaError::WouldOverwriteSource(path) => AppError::new(
                 ErrorCode::WouldOverwriteSource,
-                "The split would overwrite the source file.",
+                "The output would overwrite the source file.",
             )
             .with_detail(path.display().to_string()),
             MediaError::NameConflict(path) => AppError::new(
@@ -87,6 +88,14 @@ impl From<MediaError> for AppError {
                 "A file with this name appeared in the output folder.",
             )
             .with_detail(path.display().to_string()),
+            MediaError::DiskFull(path) => {
+                let error = AppError::new(ErrorCode::DiskFull, "The disk is full.");
+                if path.as_os_str().is_empty() {
+                    error
+                } else {
+                    error.with_detail(path.display().to_string())
+                }
+            }
             MediaError::InvalidTemplate(message) => {
                 AppError::new(ErrorCode::InvalidTemplate, message)
             }
@@ -150,6 +159,10 @@ mod tests {
             (
                 MediaError::NameConflict(PathBuf::from("b.mp3")),
                 ErrorCode::NameConflict,
+            ),
+            (
+                MediaError::DiskFull(PathBuf::from("out")),
+                ErrorCode::DiskFull,
             ),
             (
                 MediaError::InvalidTemplate("x".into()),

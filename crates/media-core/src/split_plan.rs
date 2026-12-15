@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::error::{MediaError, Result};
-use crate::naming::{NameContext, Template, collision_key, unique_file_names};
+use crate::naming::{NameContext, Template, unique_file_names};
+use crate::output::would_overwrite_source;
 use crate::probe::AudioInfo;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -80,13 +81,13 @@ pub fn build_plan(
             })
         })
         .collect();
-    let names = unique_file_names(&stems);
+    let names = unique_file_names(&stems, "mp3");
 
     let mut segments = Vec::with_capacity(count);
     let mut conflicts = Vec::new();
     for (i, (w, file_name)) in boundaries.windows(2).zip(names).enumerate() {
         let path = output_dir.join(&file_name);
-        if would_overwrite_source(&path, &file_name, &info.path, output_dir) {
+        if would_overwrite_source(&path, &info.path) {
             return Err(MediaError::WouldOverwriteSource(path));
         }
         if path.symlink_metadata().is_ok() {
@@ -148,33 +149,6 @@ fn snapped_boundaries(
     frames.insert(0, 0);
     frames.push(frame_count);
     Ok(frames)
-}
-
-/// True if `candidate` is the source file: the same name (ignoring case) in the source's folder,
-/// or an existing path that resolves to the source.
-fn would_overwrite_source(
-    candidate: &Path,
-    file_name: &str,
-    source: &Path,
-    output_dir: &Path,
-) -> bool {
-    let source_dir = match source.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p,
-        _ => Path::new("."),
-    };
-    if let (Ok(out), Ok(src_dir), Some(src_name)) = (
-        output_dir.canonicalize(),
-        source_dir.canonicalize(),
-        source.file_name(),
-    ) && out == src_dir
-        && collision_key(&src_name.to_string_lossy()) == collision_key(file_name)
-    {
-        return true;
-    }
-    matches!(
-        (candidate.canonicalize(), source.canonicalize()),
-        (Ok(a), Ok(b)) if a == b
-    )
 }
 
 /// `H:MM:SS.cc` or `M:SS.cc`, for messages.

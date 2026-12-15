@@ -7,6 +7,7 @@ pub mod error;
 pub mod ffmpeg;
 pub mod markers;
 pub mod naming;
+mod output;
 pub mod peaks;
 pub mod probe;
 pub mod silence;

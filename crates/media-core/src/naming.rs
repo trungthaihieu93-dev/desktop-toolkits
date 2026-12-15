@@ -12,8 +12,8 @@ pub const TOKENS: [&str; 7] = [
     "name", "title", "artist", "album", "index", "count", "start",
 ];
 
-/// Longest file name stem in bytes, leaving room for a de-duplication suffix and ".mp3" within
-/// the common 255-byte file name limit.
+/// Longest file name stem in bytes, leaving room for a de-duplication suffix and an extension
+/// within the common 255-byte file name limit.
 const MAX_STEM_BYTES: usize = 200;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -213,17 +213,18 @@ pub(crate) fn collision_key(file_name: &str) -> String {
     file_name.nfc().collect::<String>().to_lowercase()
 }
 
-/// Sanitises raw stems and makes them unique (ignoring case), returning `stem.mp3` file names.
-pub fn unique_file_names(raw_stems: &[String]) -> Vec<String> {
+/// Sanitises raw stems and makes them unique (ignoring case), returning `stem.<extension>` file
+/// names.
+pub fn unique_file_names(raw_stems: &[String], extension: &str) -> Vec<String> {
     let mut taken = HashSet::new();
     raw_stems
         .iter()
         .map(|raw| {
             let stem = sanitize_stem(raw);
-            let mut candidate = format!("{stem}.mp3");
+            let mut candidate = format!("{stem}.{extension}");
             let mut n = 2;
             while !taken.insert(collision_key(&candidate)) {
-                candidate = format!("{stem} ({n}).mp3");
+                candidate = format!("{stem} ({n}).{extension}");
                 n += 1;
             }
             candidate
@@ -265,7 +266,7 @@ mod tests {
             .map(|i| t.render(&NameContext { count: 3, ..ctx(i) }))
             .collect();
         assert_eq!(
-            unique_file_names(&stems),
+            unique_file_names(&stems, "mp3"),
             vec!["concert - 01.mp3", "concert - 02.mp3", "concert - 03.mp3"]
         );
     }
@@ -330,13 +331,16 @@ mod tests {
 
     #[test]
     fn makes_names_unique_ignoring_case_and_normalisation() {
-        let names = unique_file_names(&[
-            "Intro".into(),
-            "intro".into(),
-            "INTRO".into(),
-            "Cafe\u{301}".into(),
-            "Caf\u{e9}".into(),
-        ]);
+        let names = unique_file_names(
+            &[
+                "Intro".into(),
+                "intro".into(),
+                "INTRO".into(),
+                "Cafe\u{301}".into(),
+                "Caf\u{e9}".into(),
+            ],
+            "mp3",
+        );
         assert_eq!(
             names,
             vec![

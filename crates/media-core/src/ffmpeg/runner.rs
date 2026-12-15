@@ -30,6 +30,14 @@ pub(crate) struct RunOutput {
 
 impl RunOutput {
     pub fn failure(&self) -> MediaError {
+        // FFmpeg reports a full disk in the system's words, on POSIX and on Windows.
+        if self.stderr.contains("No space left on device")
+            || self
+                .stderr
+                .contains("There is not enough space on the disk")
+        {
+            return MediaError::DiskFull(std::path::PathBuf::new());
+        }
         MediaError::FfmpegFailed {
             code: self.status.code(),
             stderr_tail: tail(&self.stderr, STDERR_TAIL),

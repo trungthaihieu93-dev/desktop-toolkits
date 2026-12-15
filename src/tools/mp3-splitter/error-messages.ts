@@ -37,6 +37,10 @@ const MESSAGES: Record<ErrorCode, ErrorMessage> = {
     description:
       "A file was created at one of the output names during the split and was left unchanged.",
   },
+  diskFull: {
+    title: "The disk is full",
+    description: "Free up space or choose another folder. The files written so far are listed.",
+  },
   invalidTemplate: {
     title: "Invalid file name template",
     description: "Fix the template to continue.",
