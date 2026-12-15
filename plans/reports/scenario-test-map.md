@@ -1,6 +1,6 @@
-﻿# Scenario to test map
+# Scenario to test map
 
-Traceability from every scenario in `openspec/changes/add-app-shell/specs/app-shell/spec.md` and `openspec/changes/add-mp3-splitter/specs/mp3-splitter/spec.md` to the automated tests that check it. Totals: 55 scenarios, 37 covered, 14 partial, 4 gaps. Test paths are relative to the repository root. Tests were read directly; Rust unit tests in `split_plan.rs` and `naming.rs` were judged from their names plus spot-checked assertions.
+Traceability from every scenario in `openspec/specs/app-shell/spec.md` and `openspec/specs/mp3-splitter/spec.md` (archived 2026-12-15) to the automated tests that check it. Totals: 55 scenarios, 37 covered, 14 partial, 4 gaps. Test paths are relative to the repository root. Tests were read directly; Rust unit tests in `split_plan.rs` and `naming.rs` were judged from their names plus spot-checked assertions.
 
 ## App shell
 
@@ -157,3 +157,88 @@ Tests added on 2026-12-14 close every automatable gap and partial above:
 
 Remaining manual checks: switching the system theme while the app runs, running offline, and a
 real full disk. Long-file timings are logged but have no budget.
+
+## Planned: video tools (plan 261215-0942)
+
+Rows for the open changes `add-video-splitter` and `add-media-converter`. Planned test files come from each change's `tasks.md`; this table is updated as tests land and before the changes are archived.
+
+### App shell (delta in add-video-splitter)
+
+| Requirement | Scenario | Planned tests | Layer | Status |
+|---|---|---|---|---|
+| Tool catalogue grouped by category | Catalogue on launch | `src/app/app-shell.test.tsx`, `src/app/about-dialog.test.tsx`, `src-tauri/src/engine.rs` tests | planned | To be written |
+| About dialog with third-party notices | Open the About dialog | `src/app/app-shell.test.tsx`, `src/app/about-dialog.test.tsx`, `src-tauri/src/engine.rs` tests | planned | To be written |
+| Media engine availability | Engine available | `src/app/app-shell.test.tsx`, `src/app/about-dialog.test.tsx`, `src-tauri/src/engine.rs` tests | planned | To be written |
+| Media engine availability | Engine missing | `src/app/app-shell.test.tsx`, `src/app/about-dialog.test.tsx`, `src-tauri/src/engine.rs` tests | planned | To be written |
+| Media engine availability | Video engine needs a system library | `src/app/app-shell.test.tsx`, `src/app/about-dialog.test.tsx`, `src-tauri/src/engine.rs` tests | planned | To be written |
+| Media engine availability | Video engine slow to start | `src/app/app-shell.test.tsx`, `src/app/about-dialog.test.tsx`, `src-tauri/src/engine.rs` tests | planned | To be written |
+
+### Video splitter
+
+| Requirement | Scenario | Planned tests | Layer | Status |
+|---|---|---|---|---|
+| Open a video file | Open by file dialog | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Open a video file | Open by dropping a file | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Open a video file | Broadcast recording | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Open a video file | Several files dropped | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Replace the open file | Confirm replacing a file with markers | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Reject unusable input | File has no video | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Reject unusable input | File no longer exists | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Reject unusable input | Not a media file | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Show file details | Details of an MP4 | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Video preview | Playable file | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Video preview | Seek by clicking | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Preview fallback | Unplayable video | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Preview fallback | Still frame follows the playhead | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Preview copy | Create a preview copy | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Preview copy | Copy removed on close | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Preview copy | Second app instance | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Timeline | Keyframes shown | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Timeline | Thumbnails for the visible span | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Timeline | Long file | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Frame and keyframe stepping | Step one frame | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Frame and keyframe stepping | Step to the next keyframe | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Place markers by hand | Add a marker | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Place markers by hand | Two markers on the same frame | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Markers by interval, equal parts or silence | Equal parts | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Markers by interval, equal parts or silence | Silence in the audio track | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Markers by interval, equal parts or silence | No audio | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Lossless cut on keyframes | Cut lands on a keyframe | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Lossless cut on keyframes | Audio starts before video | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Lossless cut on keyframes | Container kept | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Precise cut | Frame-exact part | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Precise cut | No matching encoder | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Output names from a template | Template preview | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Output names from a template | Tag with a path separator | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Output folder | Folder not writable | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| The source file is never overwritten | Output named like the source | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Existing files are replaced only after confirmation | Confirm replacement | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| No partial files | Cancel during a split | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| No partial files | Disk becomes full | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Progress, cancel and summary | Split finished | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Specific error messages | Engine failure | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+| Keyboard operation | Split with the keyboard only | `src/tools/video-splitter/*.test.ts(x)`, `crates/media-core/tests/video_split_integration.rs`, `e2e/specs/video-splitter-*.spec.ts` | planned | To be written |
+
+### Media converter
+
+| Requirement | Scenario | Planned tests | Layer | Status |
+|---|---|---|---|---|
+| Open a media file | Open a video | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Open a media file | Not a media file | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Output kinds | Audio-only source | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Video formats | Convert to WebM | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Video formats | Never upscale | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Audio formats | Extract the soundtrack | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Audio formats | FLAC to MP3 with cover art | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Remux without re-encoding | MKV to MP4 remux | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Remux without re-encoding | Codecs that do not fit | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Encoder availability | No H.264 encoder | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Encoder availability | Encoder busy | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Output folder and name | Same format in the same folder | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| The source file is never overwritten | Source chosen as the output | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Existing files are replaced only after confirmation | Confirm replacement | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| No partial files | Cancel a conversion | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| No partial files | Disk becomes full | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Progress, cancel and result | Conversion finished | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Specific error messages | Encoder fails on this file | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |
+| Keyboard operation | Convert with the keyboard only | `src/tools/media-converter/*.test.ts(x)`, `crates/media-core/tests/convert_integration.rs`, `e2e/specs/media-converter-*.spec.ts` | planned | To be written |

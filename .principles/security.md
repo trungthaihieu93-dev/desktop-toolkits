@@ -5,7 +5,8 @@
 - Never overwrite, delete or truncate a file the app did not create, unless the user confirmed
   that specific replacement. Write to a temporary file and rename on success.
 - Output names are single path components. Anything from tags or templates is sanitised before
-  it touches the file system, and outputs never resolve to the input file.
+  it touches the file system, and outputs never resolve to the input file, even when the user
+  confirmed replacing existing files. Check this again at the moment a file is placed.
 
 ## Commands and capabilities
 
@@ -22,7 +23,13 @@
 ## Processes
 
 - Spawn the bundled FFmpeg directly with an argument list; never through a shell. Force the
-  input format (`-f mp3`) when reading user files.
+  input format when reading user files: `-f mp3` for the MP3 splitter. For video and conversion,
+  pass the demuxer detected by the first probe (`-f <demuxer>`), with `-format_whitelist` and
+  `-codec_whitelist` limited to the enabled set.
+- Never take stream facts (codec, size, time base) from text a file's tags can shape. Cross-check
+  them against the packet listing, and read tags through the escaped `ffmetadata` output.
+- Every FFmpeg process is registered as a job so it can be cancelled, and has a time limit when
+  it is a probe.
 
 ## Supply chain and secrets
 
