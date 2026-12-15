@@ -51,6 +51,12 @@
   --marker-suggested: #7c3aed;
   --segment-highlight: rgb(37 99 235 / 0.12);
 
+  /* Video editor: preview well (same in both themes), keyframe ticks, snapped-cut ghost */
+  --video-canvas: #020617;
+  --video-canvas-foreground: #e2e8f0;
+  --keyframe: #0f766e;
+  --snap-ghost: #ea580c;
+
   /* Shape, elevation, motion */
   --radius: 0.5rem;
   --shadow-overlay: 0 8px 24px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.08);
@@ -106,6 +112,9 @@
     --marker: #fb923c;
     --marker-suggested: #a78bfa;
     --segment-highlight: rgb(96 165 250 / 0.16);
+
+    --keyframe: #2dd4bf;
+    --snap-ghost: #c2410c;
 
     --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
   }

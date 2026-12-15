@@ -38,6 +38,11 @@ const PAIRS = [
   ["playhead", "wave-canvas", 3, "playhead"],
   ["marker", "wave-canvas", 3, "marker"],
   ["marker-suggested", "wave-canvas", 3, "suggested marker"],
+  ["keyframe", "wave-canvas", 3, "keyframe tick"],
+  ["snap-ghost", "wave-canvas", 3, "snapped-cut ghost"],
+  ["snap-ghost", "card", 3, "snapped-cut shift chip border"],
+  ["video-canvas-foreground", "video-canvas", 4.5, "text on video preview"],
+  ["ring", "video-canvas", 3, "focus ring on video preview"],
 ];
 
 function block(source, startPattern) {

@@ -1,0 +1,1495 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mockup: media converter — Desktop Toolkits</title>
+    <!-- The real token and font files the app uses. Theme follows the browser/system setting. -->
+    <link rel="stylesheet" href="../../src/styles/fonts.css" />
+    <link rel="stylesheet" href="../../src/styles/tokens.css" />
+    <link rel="stylesheet" href="mockup.css" />
+    <style>
+      .main {
+        min-height: 0;
+      }
+      .mc {
+        padding: 16px 24px;
+        gap: 12px;
+        min-height: 0;
+      }
+      .file-bar {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 14px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .file-bar .name {
+        font-weight: 600;
+      }
+      .cover {
+        width: 24px;
+        height: 24px;
+        border-radius: 4px;
+        background: linear-gradient(135deg, var(--primary), var(--marker-suggested));
+        margin-left: auto;
+        flex: none;
+      }
+      .settings {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
+      }
+      .settings > .panel {
+        min-height: 0;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .group-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .spacer {
+        flex: 1;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      /* Segmented control (output kind, resolution) */
+      .segmented {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 3px;
+        background: var(--muted);
+        border-radius: 8px;
+      }
+      .seg {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 28px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted-foreground);
+        font: 500 13px/18px var(--font-sans);
+        cursor: pointer;
+      }
+      .seg[aria-checked="true"] {
+        background: var(--card);
+        color: var(--foreground);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+      }
+      .seg[aria-disabled="true"] {
+        cursor: not-allowed;
+        font-weight: 400;
+      }
+      .seg .icon {
+        width: 12px;
+        height: 12px;
+      }
+
+      /* Option rows: formats and codecs. Unavailable rows stay visible, focusable, and explain why. */
+      .options {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .opt {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        width: 100%;
+        padding: 7px 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--card);
+        color: var(--foreground);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .opt:hover {
+        background: var(--muted);
+      }
+      .opt[aria-checked="true"] {
+        border-color: var(--primary);
+        box-shadow: inset 0 0 0 1px var(--primary);
+      }
+      .opt .dot {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin-top: 1px;
+        border: 1px solid var(--input);
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+      }
+      .opt[aria-checked="true"] .dot {
+        border-color: var(--primary);
+      }
+      .opt[aria-checked="true"] .dot::after {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--primary);
+      }
+      .opt > .icon {
+        margin-top: 1px;
+        color: var(--muted-foreground);
+      }
+      .opt > .icon.is-warning {
+        color: var(--warning);
+      }
+      .opt .body {
+        flex: 1;
+        min-width: 0;
+      }
+      .opt .title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font: 500 13px/18px var(--font-sans);
+      }
+      .opt .title .end {
+        margin-left: auto;
+        font-weight: 400;
+        font-size: 12px;
+        color: var(--muted-foreground);
+      }
+      .opt .desc {
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+      }
+      .opt[aria-disabled="true"] {
+        background: var(--muted);
+        cursor: not-allowed;
+      }
+      .opt[aria-disabled="true"] .title {
+        color: var(--muted-foreground);
+      }
+      .opt-line {
+        display: flex;
+        gap: 6px;
+        align-items: stretch;
+      }
+      .opt-line > .btn {
+        height: auto;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 6px;
+        border: 1px solid var(--success);
+        border-radius: 999px;
+        color: var(--success);
+        font: 500 12px/16px var(--font-sans);
+      }
+      .badge .icon {
+        width: 12px;
+        height: 12px;
+      }
+      .fixed {
+        font-size: 13px;
+      }
+      .note {
+        display: flex;
+        gap: 8px;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .note .icon {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        margin-top: 1px;
+        color: var(--muted-foreground);
+      }
+      .note.is-warning .icon {
+        color: var(--warning);
+      }
+      .quality {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 12px;
+        align-items: center;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      .quality label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font: 500 13px/18px var(--font-sans);
+        min-height: 24px;
+      }
+      .quality input {
+        accent-color: var(--primary);
+        margin: 0;
+      }
+      .quality span {
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+      }
+
+      /* Output bar */
+      .output-bar {
+        flex: none;
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+      }
+      .output-bar .field {
+        min-width: 0;
+      }
+      .output-bar .grow {
+        flex: 1 1 0;
+      }
+      .addon {
+        display: flex;
+      }
+      .addon .input {
+        flex: 1;
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+      }
+      .addon .ext {
+        display: inline-flex;
+        align-items: center;
+        padding: 0 10px;
+        border: 1px solid var(--input);
+        border-left: 0;
+        border-radius: 0 6px 6px 0;
+        background: var(--muted);
+        color: var(--muted-foreground);
+        font-size: 13px;
+      }
+      .addon .input-error + .ext {
+        border-color: var(--destructive);
+      }
+      .convert {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        padding-top: 22px;
+        max-width: 240px;
+      }
+      .convert .help {
+        text-align: right;
+      }
+
+      /* States */
+      .state-frame.is-stack {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 12px;
+      }
+      .state-frame > .panel {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .state-frame > .panel.output-bar,
+      .state-frame > .panel.file-bar {
+        flex-direction: row;
+      }
+      .drop {
+        flex: 1;
+        border: 2px dashed var(--input);
+        border-radius: var(--radius);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-align: center;
+        min-height: 220px;
+        width: 100%;
+      }
+      .drop .icon-lg {
+        width: 28px;
+        height: 28px;
+        color: var(--muted-foreground);
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 16px;
+        margin: 0;
+      }
+      .facts dt {
+        color: var(--muted-foreground);
+      }
+      .facts dd {
+        margin: 0;
+      }
+      .spin {
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spin {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Icons: Lucide paths, inlined so nothing loads from the network. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-film" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4" />
+      </symbol>
+      <symbol id="i-music" viewBox="0 0 24 24">
+        <path d="M9 18V5l12-2v13" />
+        <circle cx="6" cy="18" r="3" />
+        <circle cx="18" cy="16" r="3" />
+      </symbol>
+      <symbol id="i-convert" viewBox="0 0 24 24">
+        <path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16" />
+      </symbol>
+      <symbol id="i-scissors" viewBox="0 0 24 24">
+        <circle cx="6" cy="6" r="3" />
+        <circle cx="6" cy="18" r="3" />
+        <path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
+      </symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <rect x="14" y="14" width="7" height="7" rx="1" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 16v-4M12 8h.01" />
+      </symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4M12 17h.01" />
+      </symbol>
+      <symbol id="i-error" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m15 9-6 6M9 9l6 6" />
+      </symbol>
+      <symbol id="i-ok" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+      <symbol id="i-ban" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m4.9 4.9 14.2 14.2" />
+      </symbol>
+      <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.22-8.56" /></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path
+          d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"
+        />
+      </symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+      </symbol>
+    </svg>
+
+    <header class="mockup-intro">
+      <h1>Media converter</h1>
+      <p>
+        Static mockup of the conversion view at 1200 × 800 (MP4) and 960 × 640 (WebM), followed by
+        states. Switch your system or browser to dark appearance to see the dark theme. Screen
+        document: <code>.design/screens/media-converter.md</code>.
+      </p>
+    </header>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">
+      1200 × 800. A 1080p MKV with H.264 and AAC; MP4 with H.264 chosen. Remux is offered first but
+      not selected; HEVC is unavailable on this computer, with the reason inline.
+    </h2>
+    <div class="window" id="editor" style="height: 800px">
+      <nav class="sidebar" aria-label="Tools">
+        <div class="brand">Desktop Toolkits</div>
+        <a class="nav-item" href="#"
+          ><svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Catalogue</a
+        >
+        <div role="group" aria-label="Multimedia">
+          <div class="nav-heading">Multimedia</div>
+          <a class="nav-item" href="#"
+            ><svg class="icon" aria-hidden="true"><use href="#i-scissors" /></svg>MP3 Splitter</a
+          >
+          <a class="nav-item" href="#"
+            ><svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>Video Splitter</a
+          >
+          <a class="nav-item is-current" href="#" aria-current="page"
+            ><svg class="icon" aria-hidden="true"><use href="#i-convert" /></svg>Media Converter</a
+          >
+        </div>
+        <button class="nav-item nav-bottom" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>About Desktop Toolkits
+        </button>
+      </nav>
+      <main class="main">
+        <div class="page-header with-action">
+          <div>
+            <h1 class="page-title">Media Converter</h1>
+            <p class="muted">Convert video and audio between formats.</p>
+          </div>
+          <button class="btn btn-outline" type="button" title="Open file… (Ctrl+O)">
+            Open file…
+          </button>
+        </div>
+        <section class="content mc">
+          <div class="panel file-bar">
+            <svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>
+            <span class="name">clip.mkv</span>
+            <span class="muted tabular"
+              >MKV · 0:12:34.567 · H.264, 1920 × 1080 · AAC, stereo · 1 subtitle stream</span
+            >
+          </div>
+
+          <div class="settings">
+            <div class="panel panel-pad">
+              <div class="group-head">
+                <h2 class="section-title" id="kind-1">Output</h2>
+                <div class="segmented" role="radiogroup" aria-labelledby="kind-1">
+                  <button class="seg" role="radio" aria-checked="true" type="button">Video</button>
+                  <button class="seg" role="radio" aria-checked="false" type="button" tabindex="-1">
+                    Audio only
+                  </button>
+                </div>
+              </div>
+              <div class="group">
+                <span class="label" id="fmt-1">Format</span>
+                <div class="options" role="radiogroup" aria-labelledby="fmt-1">
+                  <button class="opt" role="radio" aria-checked="false" type="button" tabindex="-1">
+                    <span class="dot"></span>
+                    <span class="body">
+                      <span class="title"
+                        >Remux to MP4
+                        <span class="badge"
+                          ><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg
+                          >Lossless, instant</span
+                        ></span
+                      >
+                      <span class="desc"
+                        >Copies H.264 and AAC unchanged. Leaves out: 1 subtitle stream (ASS).</span
+                      >
+                    </span>
+                  </button>
+                  <button class="opt" role="radio" aria-checked="false" type="button" tabindex="-1">
+                    <span class="dot"></span>
+                    <span class="body">
+                      <span class="title"
+                        >Remux to MKV
+                        <span class="badge"
+                          ><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg
+                          >Lossless, instant</span
+                        ></span
+                      >
+                      <span class="desc">Copies H.264 and AAC unchanged.</span>
+                    </span>
+                  </button>
+                  <button class="opt" role="radio" aria-checked="true" type="button">
+                    <span class="dot"></span>
+                    <span class="body">
+                      <span class="title">MP4</span>
+                      <span class="desc"
+                        >H.264 or HEVC video, AAC audio. Plays almost anywhere.</span
+                      >
+                    </span>
+                  </button>
+                  <button class="opt" role="radio" aria-checked="false" type="button" tabindex="-1">
+                    <span class="dot"></span>
+                    <span class="body">
+                      <span class="title">WebM</span>
+                      <span class="desc"
+                        >VP9 or AV1 video, Opus audio. Works on every computer.</span
+                      >
+                    </span>
+                  </button>
+                  <button class="opt" role="radio" aria-checked="false" type="button" tabindex="-1">
+                    <span class="dot"></span>
+                    <span class="body">
+                      <span class="title">MKV</span>
+                      <span class="desc">Any of those video codecs, AAC or Opus audio.</span>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel panel-pad">
+              <div class="group">
+                <span class="label" id="vc-1">Video codec</span>
+                <div class="options" role="radiogroup" aria-labelledby="vc-1">
+                  <button class="opt" role="radio" aria-checked="true" type="button">
+                    <span class="dot"></span>
+                    <span class="body"
+                      ><span class="title">H.264 <span class="end">Media Foundation</span></span>
+                    </span>
+                  </button>
+                  <button
+                    class="opt"
+                    role="radio"
+                    aria-checked="false"
+                    aria-disabled="true"
+                    aria-describedby="hevc-why"
+                    type="button"
+                    tabindex="-1"
+                  >
+                    <svg class="icon" aria-hidden="true"><use href="#i-ban" /></svg>
+                    <span class="body">
+                      <span class="title">HEVC <span class="end">Unavailable</span></span>
+                      <span class="desc" id="hevc-why"
+                        >This computer has no working HEVC encoder in Media Foundation.</span
+                      >
+                    </span>
+                  </button>
+                </div>
+              </div>
+              <div class="group">
+                <span class="label">Audio codec</span>
+                <span class="fixed"
+                  >AAC <span class="muted">(the only audio codec in MP4)</span></span
+                >
+              </div>
+              <div class="group">
+                <span class="label" id="res-1">Resolution</span>
+                <div class="segmented" role="radiogroup" aria-labelledby="res-1">
+                  <button class="seg" role="radio" aria-checked="true" type="button">
+                    Same as source
+                  </button>
+                  <button
+                    class="seg"
+                    role="radio"
+                    aria-checked="false"
+                    aria-disabled="true"
+                    aria-describedby="res-why-1"
+                    type="button"
+                    tabindex="-1"
+                  >
+                    <svg class="icon" aria-hidden="true"><use href="#i-ban" /></svg>2160p
+                  </button>
+                  <button class="seg" role="radio" aria-checked="false" type="button" tabindex="-1">
+                    1080p
+                  </button>
+                  <button class="seg" role="radio" aria-checked="false" type="button" tabindex="-1">
+                    720p
+                  </button>
+                  <button class="seg" role="radio" aria-checked="false" type="button" tabindex="-1">
+                    480p
+                  </button>
+                </div>
+                <span class="help" id="res-why-1"
+                  >Never upscaled: 2160p is above the source's 1080p. The aspect ratio is
+                  kept.</span
+                >
+              </div>
+              <fieldset class="group" style="border: 0; margin: 0; padding: 0">
+                <legend class="label" style="padding: 0; margin-bottom: 6px">Quality</legend>
+                <div class="quality">
+                  <label><input type="radio" name="q1" /> High</label
+                  ><span>Closest to the source; largest file.</span>
+                  <label><input type="radio" name="q1" checked /> Balanced</label
+                  ><span>Good quality at a moderate size.</span>
+                  <label><input type="radio" name="q1" /> Small</label
+                  ><span>Smallest file; some loss you may notice.</span>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+
+          <div class="panel panel-pad output-bar">
+            <div class="field grow">
+              <span class="label">Folder</span>
+              <div class="row">
+                <input
+                  class="input"
+                  style="flex: 1"
+                  value="D:\Videos"
+                  readonly
+                  aria-label="Output folder"
+                /><button class="btn btn-outline" type="button">Change…</button>
+              </div>
+            </div>
+            <label class="field grow">
+              <span class="label">File name</span>
+              <span class="addon"
+                ><input class="input" value="clip" aria-describedby="ext-1" /><span
+                  class="ext"
+                  id="ext-1"
+                  >.mp4</span
+                ></span
+              >
+            </label>
+            <div class="convert">
+              <button class="btn btn-primary" type="button">Convert</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">
+      960 × 640 (minimum window). WebM with VP9 at 720p, balanced. Both panels scroll inside when
+      needed; the output bar and Convert stay visible.
+    </h2>
+    <div class="window" style="width: 960px; height: 640px">
+      <nav class="sidebar" aria-label="Tools">
+        <div class="brand">Desktop Toolkits</div>
+        <a class="nav-item" href="#"
+          ><svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Catalogue</a
+        >
+        <div role="group" aria-label="Multimedia">
+          <div class="nav-heading">Multimedia</div>
+          <a class="nav-item" href="#"
+            ><svg class="icon" aria-hidden="true"><use href="#i-scissors" /></svg>MP3 Splitter</a
+          >
+          <a class="nav-item" href="#"
+            ><svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>Video Splitter</a
+          >
+          <a class="nav-item is-current" href="#" aria-current="page"
+            ><svg class="icon" aria-hidden="true"><use href="#i-convert" /></svg>Media Converter</a
+          >
+        </div>
+        <button class="nav-item nav-bottom" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>About Desktop Toolkits
+        </button>
+      </nav>
+      <main class="main">
+        <div class="page-header with-action">
+          <div>
+            <h1 class="page-title">Media Converter</h1>
+            <p class="muted">Convert video and audio between formats.</p>
+          </div>
+          <button class="btn btn-outline" type="button">Open file…</button>
+        </div>
+        <section class="content mc">
+          <div class="panel file-bar">
+            <svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>
+            <span class="name">clip.mkv</span>
+            <span class="muted tabular"
+              >MKV · 0:12:34.567 · H.264, 1920 × 1080 · AAC, stereo · 1 subtitle stream</span
+            >
+          </div>
+          <div class="settings">
+            <div class="panel panel-pad">
+              <div class="group-head">
+                <h2 class="section-title">Output</h2>
+                <div class="segmented" role="radiogroup" aria-label="Output">
+                  <button class="seg" role="radio" aria-checked="true" type="button">Video</button>
+                  <button class="seg" role="radio" aria-checked="false" type="button">
+                    Audio only
+                  </button>
+                </div>
+              </div>
+              <div class="group">
+                <span class="label">Format</span>
+                <div class="options" role="radiogroup" aria-label="Format">
+                  <button class="opt" role="radio" aria-checked="false" type="button">
+                    <span class="dot"></span
+                    ><span class="body"
+                      ><span class="title"
+                        >Remux to MP4
+                        <span class="badge"
+                          ><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg
+                          >Lossless, instant</span
+                        ></span
+                      ><span class="desc"
+                        >Copies H.264 and AAC unchanged. Leaves out: 1 subtitle stream (ASS).</span
+                      ></span
+                    >
+                  </button>
+                  <button class="opt" role="radio" aria-checked="false" type="button">
+                    <span class="dot"></span
+                    ><span class="body"
+                      ><span class="title"
+                        >Remux to MKV
+                        <span class="badge"
+                          ><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg
+                          >Lossless, instant</span
+                        ></span
+                      ><span class="desc">Copies H.264 and AAC unchanged.</span></span
+                    >
+                  </button>
+                  <button class="opt" role="radio" aria-checked="false" type="button">
+                    <span class="dot"></span
+                    ><span class="body"
+                      ><span class="title">MP4</span
+                      ><span class="desc">H.264 or HEVC video, AAC audio.</span></span
+                    >
+                  </button>
+                  <button class="opt" role="radio" aria-checked="true" type="button">
+                    <span class="dot"></span
+                    ><span class="body"
+                      ><span class="title">WebM</span
+                      ><span class="desc">VP9 or AV1 video, Opus audio.</span></span
+                    >
+                  </button>
+                  <button class="opt" role="radio" aria-checked="false" type="button">
+                    <span class="dot"></span
+                    ><span class="body"
+                      ><span class="title">MKV</span
+                      ><span class="desc">Any of those codecs.</span></span
+                    >
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="panel panel-pad">
+              <div class="group">
+                <span class="label">Video codec</span>
+                <div class="options" role="radiogroup" aria-label="Video codec">
+                  <button class="opt" role="radio" aria-checked="true" type="button">
+                    <span class="dot"></span
+                    ><span class="body"
+                      ><span class="title">VP9 <span class="end">libvpx</span></span></span
+                    >
+                  </button>
+                  <button class="opt" role="radio" aria-checked="false" type="button">
+                    <span class="dot"></span
+                    ><span class="body"
+                      ><span class="title">AV1 <span class="end">SVT-AV1</span></span
+                      ><span class="desc">Smaller files; slower to encode.</span></span
+                    >
+                  </button>
+                </div>
+              </div>
+              <div class="group">
+                <span class="label">Audio codec</span>
+                <span class="fixed"
+                  >Opus <span class="muted">(the only audio codec in WebM)</span></span
+                >
+              </div>
+              <div class="group">
+                <span class="label">Resolution</span>
+                <div class="segmented" role="radiogroup" aria-label="Resolution">
+                  <button class="seg" role="radio" aria-checked="false" type="button">
+                    Same as source
+                  </button>
+                  <button
+                    class="seg"
+                    role="radio"
+                    aria-checked="false"
+                    aria-disabled="true"
+                    type="button"
+                  >
+                    <svg class="icon" aria-hidden="true"><use href="#i-ban" /></svg>2160p
+                  </button>
+                  <button class="seg" role="radio" aria-checked="false" type="button">1080p</button>
+                  <button class="seg" role="radio" aria-checked="true" type="button">720p</button>
+                  <button class="seg" role="radio" aria-checked="false" type="button">480p</button>
+                </div>
+                <span class="help">Never upscaled: 2160p is above the source's 1080p.</span>
+              </div>
+              <fieldset class="group" style="border: 0; margin: 0; padding: 0">
+                <legend class="label" style="padding: 0; margin-bottom: 6px">Quality</legend>
+                <div class="quality">
+                  <label><input type="radio" name="q2" /> High</label
+                  ><span>Closest to the source; largest file.</span>
+                  <label><input type="radio" name="q2" checked /> Balanced</label
+                  ><span>Good quality at a moderate size.</span>
+                  <label><input type="radio" name="q2" /> Small</label
+                  ><span>Smallest file; some loss you may notice.</span>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+          <div class="panel panel-pad output-bar">
+            <div class="field grow">
+              <span class="label">Folder</span>
+              <div class="row">
+                <input class="input" style="flex: 1" value="D:\Videos" readonly /><button
+                  class="btn btn-outline"
+                  type="button"
+                >
+                  Change…
+                </button>
+              </div>
+            </div>
+            <label class="field grow">
+              <span class="label">File name</span>
+              <span class="addon"
+                ><input class="input" value="clip" /><span class="ext">.webm</span></span
+              >
+            </label>
+            <div class="convert">
+              <button class="btn btn-primary" type="button">Convert</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">Encoder availability (codec group, MP4 chosen)</h2>
+    <div class="state-grid">
+      <div class="state-frame is-stack">
+        <p class="label">Checking encoders</p>
+        <div class="panel panel-pad">
+          <div class="group">
+            <div class="group-head">
+              <span class="label">Video codec</span>
+              <span class="caption muted row" role="status"
+                ><svg class="icon spin" aria-hidden="true"><use href="#i-loader" /></svg>Checking
+                encoders…</span
+              >
+            </div>
+            <div class="options" role="radiogroup" aria-label="Video codec" aria-busy="true">
+              <button
+                class="opt"
+                role="radio"
+                aria-checked="false"
+                aria-disabled="true"
+                type="button"
+              >
+                <svg class="icon spin" aria-hidden="true"><use href="#i-loader" /></svg
+                ><span class="body"
+                  ><span class="title">H.264 <span class="end">Checking…</span></span></span
+                >
+              </button>
+              <button
+                class="opt"
+                role="radio"
+                aria-checked="false"
+                aria-disabled="true"
+                type="button"
+              >
+                <svg class="icon spin" aria-hidden="true"><use href="#i-loader" /></svg
+                ><span class="body"
+                  ><span class="title">HEVC <span class="end">Checking…</span></span></span
+                >
+              </button>
+            </div>
+          </div>
+          <div class="convert" style="padding: 0; max-width: none">
+            <button class="btn btn-primary" type="button" disabled aria-describedby="wait-1">
+              Convert
+            </button>
+            <span class="help" id="wait-1">Waiting for the encoder check.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">No working MP4 encoder: reasons inline, and a pointer to WebM</p>
+        <div class="panel panel-pad">
+          <div class="group">
+            <span class="label">Video codec</span>
+            <div class="options" role="radiogroup" aria-label="Video codec">
+              <button
+                class="opt"
+                role="radio"
+                aria-checked="false"
+                aria-disabled="true"
+                aria-describedby="h264-why"
+                type="button"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-ban" /></svg
+                ><span class="body"
+                  ><span class="title">H.264 <span class="end">Unavailable</span></span
+                  ><span class="desc" id="h264-why"
+                    >No working H.264 encoder: VAAPI found no supported graphics hardware.</span
+                  ></span
+                >
+              </button>
+              <button
+                class="opt"
+                role="radio"
+                aria-checked="false"
+                aria-disabled="true"
+                aria-describedby="hevc-why-2"
+                type="button"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-ban" /></svg
+                ><span class="body"
+                  ><span class="title">HEVC <span class="end">Unavailable</span></span
+                  ><span class="desc" id="hevc-why-2"
+                    >No working HEVC encoder: VAAPI found no supported graphics hardware.</span
+                  ></span
+                >
+              </button>
+            </div>
+          </div>
+          <div class="note is-warning" role="note">
+            <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
+            <div style="flex: 1">
+              No MP4 encoder works on this computer. WebM works everywhere and plays in browsers and
+              most players.
+            </div>
+            <button class="btn btn-outline" type="button" style="height: 28px">Use WebM</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">Inconclusive check (encoder busy) and a source the encoder can't take</p>
+        <div class="panel panel-pad">
+          <div class="group">
+            <span class="label">Video codec</span>
+            <div class="options" role="radiogroup" aria-label="Video codec">
+              <div class="opt-line">
+                <button
+                  class="opt"
+                  role="radio"
+                  aria-checked="false"
+                  aria-disabled="true"
+                  aria-describedby="h264-busy"
+                  type="button"
+                >
+                  <svg class="icon is-warning" aria-hidden="true"><use href="#i-warn" /></svg
+                  ><span class="body"
+                    ><span class="title">H.264 <span class="end">Not checked</span></span
+                    ><span class="desc" id="h264-busy"
+                      >The check was inconclusive: the encoder was busy.</span
+                    ></span
+                  >
+                </button>
+                <button class="btn btn-outline" type="button" aria-describedby="h264-busy">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh" /></svg>Check again
+                </button>
+              </div>
+              <button
+                class="opt"
+                role="radio"
+                aria-checked="false"
+                aria-disabled="true"
+                aria-describedby="hevc-10bit"
+                type="button"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-ban" /></svg
+                ><span class="body"
+                  ><span class="title">HEVC <span class="end">Doesn't suit this file</span></span
+                  ><span class="desc" id="hevc-10bit"
+                    >This encoder takes 8-bit video only; this file is 10-bit.</span
+                  ></span
+                >
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">Remux chosen: codec, resolution and quality don't apply</p>
+        <div class="panel panel-pad">
+          <div class="note" role="note">
+            <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>
+            <div>
+              <strong>Remux to MP4</strong> copies the H.264 video and AAC audio unchanged, so
+              codec, resolution and quality don't apply. It takes seconds and loses nothing.
+              <br />Leaves out: 1 subtitle stream (ASS), which MP4 can't hold.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">Other sources and choices</h2>
+    <div class="state-grid">
+      <div class="state-frame is-stack">
+        <p class="label">
+          VP9 and Opus source: no remux to MP4, whose video codecs here are H.264 and HEVC
+        </p>
+        <div class="panel file-bar">
+          <svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>
+          <span class="name">trip.mkv</span>
+          <span class="muted tabular">MKV · 0:04:02.100 · VP9, 1280 × 720 · Opus, stereo</span>
+        </div>
+        <div class="panel panel-pad">
+          <div class="options" role="radiogroup" aria-label="Format">
+            <button class="opt" role="radio" aria-checked="false" type="button">
+              <span class="dot"></span
+              ><span class="body"
+                ><span class="title"
+                  >Remux to WebM
+                  <span class="badge"
+                    ><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Lossless,
+                    instant</span
+                  ></span
+                ><span class="desc">Copies VP9 and Opus unchanged.</span></span
+              >
+            </button>
+            <button class="opt" role="radio" aria-checked="false" type="button">
+              <span class="dot"></span
+              ><span class="body"
+                ><span class="title"
+                  >Remux to MKV
+                  <span class="badge"
+                    ><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Lossless,
+                    instant</span
+                  ></span
+                ><span class="desc">Copies VP9 and Opus unchanged.</span></span
+              >
+            </button>
+            <button class="opt" role="radio" aria-checked="true" type="button">
+              <span class="dot"></span><span class="body"><span class="title">MP4</span></span>
+            </button>
+            <button class="opt" role="radio" aria-checked="false" type="button">
+              <span class="dot"></span><span class="body"><span class="title">WebM</span></span>
+            </button>
+            <button class="opt" role="radio" aria-checked="false" type="button">
+              <span class="dot"></span><span class="body"><span class="title">MKV</span></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">720p source: 1080p and 2160p disabled, never upscaled</p>
+        <div class="panel panel-pad">
+          <div class="group">
+            <span class="label" id="res-3">Resolution</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="res-3">
+              <button class="seg" role="radio" aria-checked="true" type="button">
+                Same as source
+              </button>
+              <button
+                class="seg"
+                role="radio"
+                aria-checked="false"
+                aria-disabled="true"
+                aria-describedby="res-why-3"
+                type="button"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-ban" /></svg>2160p</button
+              ><button
+                class="seg"
+                role="radio"
+                aria-checked="false"
+                aria-disabled="true"
+                aria-describedby="res-why-3"
+                type="button"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-ban" /></svg>1080p
+              </button>
+              <button class="seg" role="radio" aria-checked="false" type="button">720p</button>
+              <button class="seg" role="radio" aria-checked="false" type="button">480p</button>
+            </div>
+            <span class="help" id="res-why-3"
+              >Never upscaled: 1080p and 2160p are above the source's 720p. The aspect ratio is
+              kept.</span
+            >
+          </div>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">Extract the soundtrack: Audio only from a video, Opus chosen</p>
+        <div class="panel panel-pad">
+          <div class="group-head">
+            <h2 class="section-title">Output</h2>
+            <div class="segmented" role="radiogroup" aria-label="Output">
+              <button class="seg" role="radio" aria-checked="false" type="button">Video</button>
+              <button class="seg" role="radio" aria-checked="true" type="button">Audio only</button>
+            </div>
+          </div>
+          <div class="options" role="radiogroup" aria-label="Format">
+            <button class="opt" role="radio" aria-checked="false" type="button">
+              <span class="dot"></span
+              ><span class="body"
+                ><span class="title">MP3</span><span class="desc">Plays everywhere.</span></span
+              >
+            </button>
+            <button class="opt" role="radio" aria-checked="false" type="button">
+              <span class="dot"></span
+              ><span class="body"
+                ><span class="title">AAC (M4A)</span
+                ><span class="desc">Smaller than MP3 at the same quality.</span></span
+              >
+            </button>
+            <button class="opt" role="radio" aria-checked="false" type="button">
+              <span class="dot"></span
+              ><span class="body"
+                ><span class="title">WAV</span
+                ><span class="desc">Uncompressed; very large.</span></span
+              >
+            </button>
+            <button class="opt" role="radio" aria-checked="false" type="button">
+              <span class="dot"></span
+              ><span class="body"
+                ><span class="title">FLAC</span
+                ><span class="desc">Lossless; about half the size of WAV.</span></span
+              >
+            </button>
+            <button class="opt" role="radio" aria-checked="true" type="button">
+              <span class="dot"></span
+              ><span class="body"
+                ><span class="title">Opus</span
+                ><span class="desc">Smallest at good quality.</span></span
+              >
+            </button>
+          </div>
+          <p class="caption muted">Name: clip.opus · Tags are kept.</p>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">Audio-only source (tagged FLAC with cover art): Video is not offered</p>
+        <div class="panel file-bar">
+          <svg class="icon" aria-hidden="true"><use href="#i-music" /></svg>
+          <span class="name">song.flac</span>
+          <span class="muted tabular">FLAC · 0:04:12.000 · 44.1 kHz, stereo · Tags</span>
+          <span class="cover" role="img" aria-label="Cover art"></span>
+        </div>
+        <div class="panel panel-pad">
+          <div class="group-head">
+            <h2 class="section-title">Output</h2>
+            <div class="segmented" role="radiogroup" aria-label="Output">
+              <button
+                class="seg"
+                role="radio"
+                aria-checked="false"
+                aria-disabled="true"
+                aria-describedby="novid"
+                type="button"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-ban" /></svg>Video
+              </button>
+              <button class="seg" role="radio" aria-checked="true" type="button">Audio only</button>
+            </div>
+          </div>
+          <span class="help" id="novid"
+            >This file has no video, so only audio formats are offered.</span
+          >
+          <div class="options" role="radiogroup" aria-label="Format">
+            <button class="opt" role="radio" aria-checked="true" type="button">
+              <span class="dot"></span
+              ><span class="body"
+                ><span class="title">MP3</span
+                ><span class="desc">Keeps tags and cover art.</span></span
+              >
+            </button>
+            <button class="opt" role="radio" aria-checked="false" type="button">
+              <span class="dot"></span
+              ><span class="body"
+                ><span class="title">AAC (M4A)</span
+                ><span class="desc">Keeps tags and cover art.</span></span
+              >
+            </button>
+          </div>
+          <fieldset class="group" style="border: 0; margin: 0; padding: 0">
+            <legend class="label" style="padding: 0; margin-bottom: 6px">Quality</legend>
+            <div class="quality">
+              <label><input type="radio" name="q3" /> High</label
+              ><span>Closest to the source; largest file.</span>
+              <label><input type="radio" name="q3" checked /> Balanced</label
+              ><span>Good quality at a moderate size.</span>
+              <label><input type="radio" name="q3" /> Small</label
+              ><span>Smallest file; some loss you may notice.</span>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">Output names</h2>
+    <div class="state-grid">
+      <div class="state-frame is-stack">
+        <p class="label">Same format in the source folder: " (converted)" by default</p>
+        <div class="panel panel-pad output-bar">
+          <div class="field grow">
+            <span class="label">Folder</span>
+            <input class="input" value="D:\Videos" readonly aria-label="Output folder" />
+          </div>
+          <label class="field grow">
+            <span class="label">File name</span>
+            <span class="addon"
+              ><input class="input" value="clip (converted)" /><span class="ext">.mkv</span></span
+            >
+          </label>
+        </div>
+      </div>
+      <div class="state-frame is-stack">
+        <p class="label">Named like the source: refused before anything is written</p>
+        <div class="panel panel-pad output-bar">
+          <label class="field grow">
+            <span class="label">File name</span>
+            <span class="addon"
+              ><input
+                class="input input-error"
+                value="Clip"
+                aria-invalid="true"
+                aria-describedby="same-src"
+              /><span class="ext">.mkv</span></span
+            >
+            <span class="help-error" id="same-src"
+              >This is the source file, which is never overwritten. Choose another name or
+              folder.</span
+            >
+          </label>
+          <div class="convert">
+            <button class="btn btn-primary" type="button" disabled aria-describedby="same-src">
+              Convert
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">Empty state and file problems (inline alerts)</h2>
+    <div class="state-grid">
+      <div class="state-frame">
+        <div
+          class="drop"
+          role="button"
+          tabindex="0"
+          aria-label="Open a media file, or drop one here"
+        >
+          <svg class="icon icon-lg" aria-hidden="true"><use href="#i-upload" /></svg>
+          <strong class="section-title">Drop a video or audio file here</strong>
+          <span class="muted">or</span>
+          <button class="btn btn-primary" type="button">Open file…</button>
+          <span class="caption muted">One file at a time.</span>
+        </div>
+      </div>
+      <div class="state-frame is-stack">
+        <div class="alert alert-warning" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
+          <div>
+            <strong>Drop one file at a time</strong>
+            <p>The media converter opens one file at a time. Nothing was opened.</p>
+          </div>
+        </div>
+        <div class="alert alert-error" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-error" /></svg>
+          <div>
+            <strong>Can't read this file</strong>
+            <p>“notes.mkv” is not a media file. Nothing else changed. Choose a different file.</p>
+          </div>
+        </div>
+        <div class="alert alert-error" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-error" /></svg>
+          <div>
+            <strong>File not found</strong>
+            <p>“clip.mkv” was moved or deleted. Choose the file again.</p>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame is-stack">
+        <div class="alert alert-warning" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
+          <div>
+            <strong>Video engine unavailable</strong>
+            <p>
+              The video engine bundled with Desktop Toolkits could not be started. Reinstall the app
+              to restore it.
+            </p>
+          </div>
+        </div>
+        <div class="alert alert-error" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-error" /></svg>
+          <div>
+            <strong>Folder is not writable</strong>
+            <p>
+              Desktop Toolkits can't write to D:\Archive. Nothing was written. Choose another
+              folder.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">Dialogs (the MP3 splitter's dialogs, reused for one file)</h2>
+    <div class="state-grid">
+      <div class="state-frame">
+        <div class="dialog" role="alertdialog" aria-label="Replace clip.mp4?">
+          <h2 class="section-title">Replace clip.mp4?</h2>
+          <p class="muted">
+            A file with this name already exists in D:\Videos and will be replaced.
+          </p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Go back</button
+            ><button class="btn btn-destructive" type="button">Replace file</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="dialog" aria-label="Converting clip.mkv">
+          <h2 class="section-title">Converting clip.mkv</h2>
+          <p class="muted tabular" role="status">Writing clip.mp4 · H.264 · 1080p · Balanced</p>
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Conversion progress"
+            aria-valuenow="63"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <span style="width: 63%"></span>
+          </div>
+          <p class="caption muted tabular">63%</p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="dialog" aria-label="clip.mp4 written">
+          <div class="dialog-header">
+            <svg class="icon icon-lg success-icon" aria-hidden="true"><use href="#i-ok" /></svg>
+            <h2 class="section-title">clip.mp4 written</h2>
+          </div>
+          <dl class="facts tabular">
+            <dt>Size</dt>
+            <dd>182.4 MB</dd>
+            <dt>Duration</dt>
+            <dd>0:12:34.567</dd>
+            <dt>Folder</dt>
+            <dd>D:\Videos</dd>
+          </dl>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button
+            ><button class="btn btn-primary" type="button">Show in folder</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="dialog" aria-label="Conversion cancelled">
+          <h2 class="section-title">Conversion cancelled</h2>
+          <p class="muted">No file was written, and no temporary file was left.</p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="alertdialog" aria-label="The H.264 encoder failed on this file">
+          <div class="dialog-header">
+            <svg class="icon icon-lg" aria-hidden="true" style="color: var(--destructive)">
+              <use href="#i-error" />
+            </svg>
+            <h2 class="section-title">The H.264 encoder failed on this file</h2>
+          </div>
+          <p class="muted">
+            Media Foundation's H.264 encoder stopped with an error partway through. No partial file
+            was left. WebM uses an encoder bundled with the app and works on every computer.
+          </p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button
+            ><button class="btn btn-primary" type="button">Use WebM</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="alertdialog" aria-label="The disk is full">
+          <div class="dialog-header">
+            <svg class="icon icon-lg" aria-hidden="true" style="color: var(--destructive)">
+              <use href="#i-error" />
+            </svg>
+            <h2 class="section-title">The disk is full</h2>
+          </div>
+          <p class="muted">
+            clip.mp4 could not be written to D:\Videos, and no partial file was left. Free up space
+            or choose another folder.
+          </p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div
+          class="dialog"
+          role="alertdialog"
+          aria-label="The conversion failed in the media engine"
+        >
+          <div class="dialog-header">
+            <svg class="icon icon-lg" aria-hidden="true" style="color: var(--destructive)">
+              <use href="#i-error" />
+            </svg>
+            <h2 class="section-title">The conversion failed in the media engine</h2>
+          </div>
+          <p class="muted">
+            The engine stopped with an error. No partial file was left. Try again; if it fails
+            again, the source may be damaged.
+          </p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame is-stack" style="justify-content: center">
+        <div class="dialog" role="alertdialog" aria-label="A file with this name appeared">
+          <div class="dialog-header">
+            <svg class="icon icon-lg" aria-hidden="true" style="color: var(--destructive)">
+              <use href="#i-error" />
+            </svg>
+            <h2 class="section-title">A file with this name appeared</h2>
+          </div>
+          <p class="muted">
+            “clip.mp4” was created by something else after you confirmed, so it was not replaced.
+            Nothing was written.
+          </p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button>
+          </div>
+        </div>
+        <div class="dialog" role="alertdialog" aria-label="This would overwrite the source file">
+          <div class="dialog-header">
+            <svg class="icon icon-lg" aria-hidden="true" style="color: var(--destructive)">
+              <use href="#i-error" />
+            </svg>
+            <h2 class="section-title">This would overwrite the source file</h2>
+          </div>
+          <p class="muted">
+            The output is clip.mkv itself, so nothing was written and the source is unchanged.
+            Choose another name or folder.
+          </p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Optional size check: open with #960x640 to render the first view at another size.
+      const size = location.hash.match(/^#(\d+)x(\d+)$/);
+      if (size) {
+        const editor = document.getElementById("editor");
+        editor.style.width = size[1] + "px";
+        editor.style.height = size[2] + "px";
+      }
+    </script>
+  </body>
+</html>

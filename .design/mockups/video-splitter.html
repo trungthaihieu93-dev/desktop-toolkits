@@ -1,0 +1,2132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mockup: video splitter — Desktop Toolkits</title>
+    <!-- The real token and font files the app uses. Theme follows the browser/system setting. -->
+    <link rel="stylesheet" href="../../src/styles/fonts.css" />
+    <link rel="stylesheet" href="../../src/styles/tokens.css" />
+    <link rel="stylesheet" href="mockup.css" />
+    <style>
+      /* Screen layout */
+      .main {
+        min-height: 0;
+      }
+      .vs {
+        padding: 16px 24px;
+        gap: 12px;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      .vs > * {
+        flex: none;
+      }
+      .file-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 14px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .file-bar .name {
+        font-weight: 600;
+      }
+      .row-a {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        gap: 12px;
+        height: 244px;
+      }
+      .row-b {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: 12px;
+      }
+      .window.is-narrow .row-a {
+        grid-template-columns: minmax(0, 1fr) 300px;
+        height: 222px;
+      }
+      .window.is-narrow .row-b {
+        grid-template-columns: 260px minmax(0, 1fr);
+      }
+      .window.is-narrow .output-cols {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .row-a > .panel,
+      .row-b > .panel {
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      /* Preview */
+      .preview-panel {
+        display: flex;
+        flex-direction: column;
+      }
+      .video {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        background: var(--video-canvas);
+        color: var(--video-canvas-foreground);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .video > svg.frame {
+        height: 100%;
+        max-width: 100%;
+        aspect-ratio: 16 / 9;
+        display: block;
+      }
+      .video-chip {
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--video-canvas);
+        color: var(--video-canvas-foreground);
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .video-chip .icon {
+        width: 14px;
+        height: 14px;
+      }
+      .preview-note {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .preview-note > div {
+        flex: 1;
+        min-width: 0;
+      }
+      .preview-note .icon {
+        color: var(--warning);
+      }
+      .preview-note .progress {
+        margin-top: 4px;
+      }
+
+      /* Timeline */
+      .timeline {
+        overflow: hidden;
+      }
+      .transport {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 6px 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .transport .sep {
+        width: 8px;
+      }
+      .readout {
+        font-size: 13px;
+        padding: 0 8px;
+      }
+      .spacer {
+        flex: 1;
+      }
+      .lanes {
+        position: relative;
+        margin: 0 12px;
+        outline-offset: 2px;
+      }
+      .lanes:focus-visible {
+        outline: 2px solid var(--ring);
+      }
+      .ruler {
+        display: flex;
+        justify-content: space-between;
+        padding: 4px 0 2px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+      }
+      .track {
+        position: relative;
+        background: var(--wave-canvas);
+      }
+      .kf-lane {
+        position: relative;
+        height: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .kf-lane > i {
+        position: absolute;
+        bottom: 0;
+        width: 2px;
+        height: 10px;
+        background: var(--keyframe);
+        transform: translateX(-1px);
+      }
+      .kf-lane.is-density > i {
+        width: 3px;
+        transform: none;
+      }
+      .thumbs {
+        display: flex;
+        gap: 1px;
+        height: 36px;
+        overflow: hidden;
+        background: var(--wave-canvas);
+      }
+      .thumbs > * {
+        flex: 1 0 0;
+        min-width: 0;
+        height: 36px;
+      }
+      .thumbs > .is-loading {
+        background: var(--muted);
+      }
+      .wave-area {
+        position: relative;
+        height: var(--wave-h, 48px);
+      }
+      .wave-area svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .no-audio {
+        position: absolute;
+        left: 6px;
+        top: 50%;
+        transform: translateY(-50%);
+        padding: 0 6px;
+        background: var(--wave-canvas);
+        font-size: 12px;
+        color: var(--muted-foreground);
+      }
+      /* Lines that cross the whole track. The 1px halo keeps them readable over thumbnails. */
+      .line {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        transform: translateX(-1px);
+        box-shadow: 0 0 0 1px var(--wave-canvas);
+        pointer-events: none;
+      }
+      .line.marker {
+        background: var(--marker);
+      }
+      .line.ghost {
+        width: 0;
+        border-left: 2px dotted var(--snap-ghost);
+      }
+      .line.playhead {
+        background: var(--playhead);
+      }
+      .segment-highlight {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: var(--segment-highlight);
+        pointer-events: none;
+      }
+      .handles {
+        position: relative;
+        height: 28px;
+        margin: 0 12px;
+      }
+      .handle {
+        position: absolute;
+        top: 4px;
+        transform: translateX(-50%);
+        min-width: 22px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 4px;
+        font: 600 12px/20px var(--font-sans);
+        text-align: center;
+        background: var(--marker);
+        color: var(--card);
+      }
+      .handle.is-selected {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+      .shift-chip {
+        position: absolute;
+        top: 4px;
+        height: 20px;
+        padding: 0 6px;
+        border: 1px dashed var(--snap-ghost);
+        border-radius: 4px;
+        font: 400 12px/18px var(--font-sans);
+        color: var(--foreground);
+        background: var(--card);
+        white-space: nowrap;
+        transform: translateX(calc(-100% - 14px));
+      }
+      .shift-chip.is-right {
+        transform: translateX(14px);
+      }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .tool-card[aria-disabled="true"] {
+        cursor: progress;
+      }
+      .bracket {
+        position: absolute;
+        top: 13px;
+        height: 0;
+        border-top: 1px dashed var(--snap-ghost);
+      }
+
+      /* Lists and modes (same as the MP3 splitter) */
+      .tabs {
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        background: var(--muted);
+        border-radius: 8px;
+      }
+      .tab {
+        height: 28px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted-foreground);
+        font: 500 13px/18px var(--font-sans);
+        cursor: pointer;
+      }
+      .tab[aria-selected="true"],
+      .seg[aria-checked="true"] {
+        background: var(--card);
+        color: var(--foreground);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+      }
+      .segmented {
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        background: var(--muted);
+        border-radius: 8px;
+      }
+      .seg {
+        height: 28px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted-foreground);
+        font: 500 13px/18px var(--font-sans);
+        cursor: pointer;
+      }
+      .markers-panel {
+        display: flex;
+        flex-direction: column;
+      }
+      .mode-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+        margin: 12px 0;
+        flex-wrap: wrap;
+      }
+      .table-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+      }
+      th {
+        text-align: left;
+        font: 500 12px/16px var(--font-sans);
+        color: var(--muted-foreground);
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        background: var(--card);
+      }
+      td {
+        padding: 0 8px;
+        height: 28px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+      }
+      tr.is-selected td {
+        background: var(--accent);
+        color: var(--accent-foreground);
+      }
+      td.num,
+      th.num {
+        text-align: right;
+      }
+      .detail {
+        margin-top: 8px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+      }
+
+      /* Cut and output */
+      .cut-panel,
+      .output {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .cut-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .inline-warning {
+        display: flex;
+        gap: 8px;
+        font-size: 13px;
+      }
+      .inline-warning .icon {
+        color: var(--warning);
+        margin-top: 2px;
+      }
+      .choice {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 6px 0 0;
+        padding: 0;
+        border: 0;
+      }
+      .choice label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .choice input {
+        accent-color: var(--primary);
+        margin: 0;
+      }
+      .output-cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
+      }
+      .output-cols > div {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .row .input {
+        flex: 1;
+      }
+      .preview {
+        margin: 0;
+        padding: 4px 10px;
+        list-style: none;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--muted);
+        font-size: 13px;
+        line-height: 18px;
+        max-height: 62px;
+        overflow: auto;
+      }
+      .preview .is-error {
+        color: var(--destructive);
+      }
+      .split-row {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 12px;
+        margin-top: auto;
+      }
+
+      /* Empty state */
+      .drop {
+        flex: 1;
+        margin: 16px 24px 24px;
+        border: 2px dashed var(--input);
+        border-radius: var(--radius);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-align: center;
+      }
+      .drop .icon-lg {
+        width: 28px;
+        height: 28px;
+        color: var(--muted-foreground);
+      }
+
+      /* State frames */
+      .state-frame.is-stack {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 12px;
+      }
+      .state-frame .preview-panel {
+        width: 100%;
+        height: 300px;
+        overflow: hidden;
+      }
+      .spin {
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spin {
+          animation: none;
+        }
+      }
+      .tool-card .spinner-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted-foreground);
+      }
+      .credits {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .credits li {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        border-bottom: 1px solid var(--border);
+        padding: 2px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Icons: Lucide paths, inlined so nothing loads from the network. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-room" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#1e293b" />
+          <stop offset="1" stop-color="#3b4a63" />
+        </linearGradient>
+      </defs>
+      <symbol id="scene" viewBox="0 0 160 90">
+        <rect width="160" height="90" fill="url(#g-room)" />
+        <rect x="16" y="12" width="76" height="43" rx="2" fill="#0284c7" />
+        <rect x="23" y="20" width="40" height="5" fill="#e0f2fe" />
+        <rect x="23" y="29" width="58" height="3" fill="#bae6fd" />
+        <rect x="23" y="35" width="50" height="3" fill="#bae6fd" />
+        <rect x="23" y="41" width="32" height="3" fill="#bae6fd" />
+        <rect y="66" width="160" height="24" fill="#111827" />
+        <circle cx="120" cy="37" r="7" fill="#e8b98f" />
+        <path d="M107 66c0-14 5-21 13-21s13 7 13 21z" fill="#b91c1c" />
+        <rect x="96" y="50" width="12" height="16" fill="#64748b" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z" /></symbol>
+      <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+      <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+      <symbol id="i-skip-b" viewBox="0 0 24 24"><path d="M19 20 9 12l10-8v16zM5 19V5" /></symbol>
+      <symbol id="i-skip-f" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8V4zM19 5v14" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path
+          d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+        />
+      </symbol>
+      <symbol id="i-film" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4" />
+      </symbol>
+      <symbol id="i-convert" viewBox="0 0 24 24">
+        <path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16" />
+      </symbol>
+      <symbol id="i-scissors" viewBox="0 0 24 24">
+        <circle cx="6" cy="6" r="3" />
+        <circle cx="6" cy="18" r="3" />
+        <path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
+      </symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <rect x="14" y="14" width="7" height="7" rx="1" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 16v-4M12 8h.01" />
+      </symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4M12 17h.01" />
+      </symbol>
+      <symbol id="i-error" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m15 9-6 6M9 9l6 6" />
+      </symbol>
+      <symbol id="i-ok" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+      </symbol>
+      <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.22-8.56" /></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24">
+        <path d="M11 5 6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07" />
+      </symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24">
+        <path
+          d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20M14.12 14.12a3 3 0 1 1-4.24-4.24"
+        />
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <circle cx="9" cy="9" r="2" />
+        <path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21" />
+      </symbol>
+    </svg>
+
+    <header class="mockup-intro">
+      <h1>Video splitter</h1>
+      <p>
+        Static mockup of the editing view at 1200 × 800 (lossless cut) and 960 × 640 (precise cut),
+        followed by close-ups and states. Switch your system or browser to dark appearance to see
+        the dark theme. Screen document: <code>.design/screens/video-splitter.md</code>.
+      </p>
+    </header>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">
+      1200 × 800. Ready, lossless cut, two markers, part 2 selected. Ghost lines (dotted) show the
+      keyframe each cut snaps to; at this zoom they sit almost on the markers.
+    </h2>
+    <div class="window" id="editor" style="height: 800px">
+      <nav class="sidebar" aria-label="Tools">
+        <div class="brand">Desktop Toolkits</div>
+        <a class="nav-item" href="#"
+          ><svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Catalogue</a
+        >
+        <div role="group" aria-label="Multimedia">
+          <div class="nav-heading">Multimedia</div>
+          <a class="nav-item" href="#"
+            ><svg class="icon" aria-hidden="true"><use href="#i-scissors" /></svg>MP3 Splitter</a
+          >
+          <a class="nav-item is-current" href="#" aria-current="page"
+            ><svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>Video Splitter</a
+          >
+          <a class="nav-item" href="#"
+            ><svg class="icon" aria-hidden="true"><use href="#i-convert" /></svg>Media Converter</a
+          >
+        </div>
+        <button class="nav-item nav-bottom" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>About Desktop Toolkits
+        </button>
+      </nav>
+      <main class="main">
+        <div class="page-header with-action">
+          <div>
+            <h1 class="page-title">Video Splitter</h1>
+            <p class="muted">Cut a video into parts, losslessly on keyframes or frame-exact.</p>
+          </div>
+          <button class="btn btn-outline" type="button" title="Open file… (Ctrl+O)">
+            Open file…
+          </button>
+        </div>
+        <section class="content vs">
+          <div class="panel file-bar">
+            <svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>
+            <span class="name">talk.mkv</span>
+            <span class="muted tabular"
+              >MKV · 0:24:10.000 · 1920 × 1080 · 30 fps · H.264 · AAC</span
+            >
+          </div>
+
+          <div class="row-a">
+            <div class="panel preview-panel">
+              <div class="video" role="img" aria-label="Video preview at 0:12:03.400">
+                <svg class="frame" aria-hidden="true"><use href="#scene" /></svg>
+              </div>
+            </div>
+
+            <div class="panel panel-pad markers-panel">
+              <div class="tabs" role="tablist" aria-label="How to place markers">
+                <button class="tab" role="tab" aria-selected="true" type="button">Manual</button>
+                <button class="tab" role="tab" aria-selected="false" type="button">Interval</button>
+                <button class="tab" role="tab" aria-selected="false" type="button">Silence</button>
+              </div>
+              <div class="mode-row">
+                <button class="btn btn-outline" type="button" title="Add marker at playhead (M)">
+                  <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>Add marker
+                </button>
+                <button class="btn btn-ghost" type="button" title="Delete marker (Delete)">
+                  <svg class="icon" aria-hidden="true"><use href="#i-trash" /></svg>Delete marker
+                </button>
+              </div>
+              <div class="table-scroll" tabindex="0">
+                <table aria-label="Parts">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Start</th>
+                      <th class="num">Length</th>
+                      <th>Shift</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>0:00:00.000</td>
+                      <td class="num">8:00.000</td>
+                      <td class="muted">
+                        <span aria-hidden="true">—</span
+                        ><span class="visually-hidden">file start</span>
+                      </td>
+                    </tr>
+                    <tr class="is-selected" aria-selected="true">
+                      <td>2</td>
+                      <td>0:08:00.000</td>
+                      <td class="num">8:28.733</td>
+                      <td>
+                        <span aria-hidden="true">−1.27 s</span
+                        ><span class="visually-hidden">starts 1.27 s earlier</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>3</td>
+                      <td>0:16:28.733</td>
+                      <td class="num">7:41.267</td>
+                      <td>
+                        <span aria-hidden="true">−1.77 s</span
+                        ><span class="visually-hidden">starts 1.77 s earlier</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel timeline">
+            <div class="transport">
+              <button
+                class="btn btn-ghost btn-icon"
+                type="button"
+                aria-label="Previous keyframe"
+                title="Previous keyframe (Shift+←)"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-skip-b" /></svg></button
+              ><button
+                class="btn btn-ghost btn-icon"
+                type="button"
+                aria-label="Previous frame"
+                title="Previous frame (←)"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-chev-l" /></svg></button
+              ><button
+                class="btn btn-primary btn-icon"
+                type="button"
+                aria-label="Play"
+                title="Play (Space)"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg></button
+              ><button
+                class="btn btn-ghost btn-icon"
+                type="button"
+                aria-label="Next frame"
+                title="Next frame (→)"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-chev-r" /></svg></button
+              ><button
+                class="btn btn-ghost btn-icon"
+                type="button"
+                aria-label="Next keyframe"
+                title="Next keyframe (Shift+→)"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-skip-f" /></svg>
+              </button>
+              <span class="readout tabular" role="status">0:12:03.400 / 0:24:10.000</span>
+              <button class="btn btn-outline" type="button" title="Add marker at playhead (M)">
+                <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>Marker
+              </button>
+              <span class="spacer"></span>
+              <button
+                class="btn btn-ghost btn-icon"
+                type="button"
+                aria-label="Zoom out"
+                title="Zoom out (Ctrl+−)"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-minus" /></svg></button
+              ><button
+                class="btn btn-ghost btn-icon"
+                type="button"
+                aria-label="Zoom in"
+                title="Zoom in (Ctrl+=)"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg></button
+              ><button class="btn btn-ghost" type="button" title="Fit whole file (Ctrl+0)">
+                Fit
+              </button>
+            </div>
+            <div
+              class="lanes js-timeline"
+              tabindex="0"
+              role="slider"
+              aria-label="Playhead"
+              aria-valuetext="0:12:03.400 of 0:24:10.000"
+              data-span="0,1450"
+              data-playhead="723.4"
+              data-markers="481.267,990.5"
+              data-ghosts="480,988.733"
+              data-highlight="480,988.733"
+              data-ruler="0:00,4:00,8:00,12:00,16:00,20:00,24:10"
+            ></div>
+            <div class="handles">
+              <span class="shift-chip tabular" style="left: 33.19%" aria-hidden="true"
+                >starts 1.27 s earlier</span
+              >
+              <span
+                class="handle is-selected"
+                style="left: 33.19%"
+                role="slider"
+                tabindex="0"
+                aria-label="Marker 2"
+                aria-valuetext="0:08:01.267; part starts 1.27 s earlier, at the keyframe 0:08:00.000"
+                >2</span
+              >
+              <span class="shift-chip tabular" style="left: 68.31%" aria-hidden="true"
+                >−1.77 s</span
+              >
+              <span
+                class="handle"
+                style="left: 68.31%"
+                role="slider"
+                tabindex="-1"
+                aria-label="Marker 3"
+                aria-valuetext="0:16:30.500; part starts 1.77 s earlier, at the keyframe 0:16:28.733"
+                >3</span
+              >
+            </div>
+          </div>
+
+          <div class="row-b">
+            <div class="panel panel-pad cut-panel">
+              <div class="cut-head">
+                <h2 class="section-title" id="cut-label">Cut</h2>
+                <div class="segmented" role="radiogroup" aria-labelledby="cut-label">
+                  <button class="seg" role="radio" aria-checked="true" type="button">
+                    Lossless
+                  </button>
+                  <button class="seg" role="radio" aria-checked="false" type="button" tabindex="-1">
+                    Precise
+                  </button>
+                </div>
+              </div>
+              <p class="caption muted">
+                Copies video and audio without re-encoding. Each part starts on the keyframe at or
+                before its marker, so 2 cuts move earlier, by up to 1.77 s. Parts stay MKV.
+              </p>
+            </div>
+
+            <section class="panel panel-pad output" aria-label="Output">
+              <div class="output-cols">
+                <div>
+                  <div class="field">
+                    <span class="label">Folder</span>
+                    <div class="row">
+                      <input
+                        class="input"
+                        value="D:\Videos\Talks"
+                        readonly
+                        aria-label="Output folder"
+                      /><button class="btn btn-outline" type="button">Change…</button>
+                    </div>
+                  </div>
+                  <label class="field">
+                    <span class="label">File name template</span>
+                    <input class="input" value="{name} - {index:02}" />
+                    <span class="help">Tokens: {name} {title} {index} {count} {start}</span>
+                  </label>
+                </div>
+                <div>
+                  <div class="field">
+                    <span class="label">Preview</span>
+                    <ul class="preview tabular" aria-label="File name preview">
+                      <li>talk - 01.mkv</li>
+                      <li>talk - 02.mkv</li>
+                      <li>talk - 03.mkv</li>
+                    </ul>
+                  </div>
+                  <div class="split-row">
+                    <button class="btn btn-primary" type="button">Split into 3 files</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">
+      960 × 640 (minimum window). Precise cut with a matching encoder. Preview, transport and
+      timeline stay in view; the content area scrolls vertically to Cut and Output, never
+      horizontally.
+    </h2>
+    <div class="window is-narrow" style="width: 960px; height: 640px">
+      <nav class="sidebar" aria-label="Tools">
+        <div class="brand">Desktop Toolkits</div>
+        <a class="nav-item" href="#"
+          ><svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Catalogue</a
+        >
+        <div role="group" aria-label="Multimedia">
+          <div class="nav-heading">Multimedia</div>
+          <a class="nav-item" href="#"
+            ><svg class="icon" aria-hidden="true"><use href="#i-scissors" /></svg>MP3 Splitter</a
+          >
+          <a class="nav-item is-current" href="#" aria-current="page"
+            ><svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>Video Splitter</a
+          >
+          <a class="nav-item" href="#"
+            ><svg class="icon" aria-hidden="true"><use href="#i-convert" /></svg>Media Converter</a
+          >
+        </div>
+        <button class="nav-item nav-bottom" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>About Desktop Toolkits
+        </button>
+      </nav>
+      <main class="main">
+        <div class="page-header with-action">
+          <div>
+            <h1 class="page-title">Video Splitter</h1>
+            <p class="muted">Cut a video into parts, losslessly on keyframes or frame-exact.</p>
+          </div>
+          <button class="btn btn-outline" type="button" title="Open file… (Ctrl+O)">
+            Open file…
+          </button>
+        </div>
+        <section class="content vs">
+          <div class="panel file-bar">
+            <svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>
+            <span class="name">talk.mkv</span>
+            <span class="muted tabular"
+              >MKV · 0:24:10.000 · 1920 × 1080 · 30 fps · H.264 · AAC</span
+            >
+          </div>
+          <div class="row-a">
+            <div class="panel preview-panel">
+              <div class="video" role="img" aria-label="Video preview at 0:12:03.400">
+                <svg class="frame" aria-hidden="true"><use href="#scene" /></svg>
+              </div>
+            </div>
+            <div class="panel panel-pad markers-panel">
+              <div class="tabs" role="tablist" aria-label="How to place markers">
+                <button class="tab" role="tab" aria-selected="true" type="button">Manual</button>
+                <button class="tab" role="tab" aria-selected="false" type="button">Interval</button>
+                <button class="tab" role="tab" aria-selected="false" type="button">Silence</button>
+              </div>
+              <div class="mode-row">
+                <button class="btn btn-outline" type="button" title="Add marker at playhead (M)">
+                  <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>Add marker
+                </button>
+                <button
+                  class="btn btn-ghost btn-icon"
+                  type="button"
+                  aria-label="Delete marker"
+                  title="Delete marker (Delete)"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-trash" /></svg>
+                </button>
+              </div>
+              <div class="table-scroll" tabindex="0">
+                <table aria-label="Parts">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Start</th>
+                      <th class="num">Length</th>
+                      <th>Shift</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>0:00:00.000</td>
+                      <td class="num">8:01.267</td>
+                      <td class="muted">
+                        <span aria-hidden="true">—</span
+                        ><span class="visually-hidden">file start</span>
+                      </td>
+                    </tr>
+                    <tr class="is-selected" aria-selected="true">
+                      <td>2</td>
+                      <td>0:08:01.267</td>
+                      <td class="num">8:29.233</td>
+                      <td>0 s</td>
+                    </tr>
+                    <tr>
+                      <td>3</td>
+                      <td>0:16:30.500</td>
+                      <td class="num">7:39.500</td>
+                      <td>0 s</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="panel timeline">
+            <div class="transport">
+              <button class="btn btn-ghost btn-icon" type="button" aria-label="Previous keyframe">
+                <svg class="icon" aria-hidden="true"><use href="#i-skip-b" /></svg></button
+              ><button class="btn btn-ghost btn-icon" type="button" aria-label="Previous frame">
+                <svg class="icon" aria-hidden="true"><use href="#i-chev-l" /></svg></button
+              ><button class="btn btn-primary btn-icon" type="button" aria-label="Play">
+                <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg></button
+              ><button class="btn btn-ghost btn-icon" type="button" aria-label="Next frame">
+                <svg class="icon" aria-hidden="true"><use href="#i-chev-r" /></svg></button
+              ><button class="btn btn-ghost btn-icon" type="button" aria-label="Next keyframe">
+                <svg class="icon" aria-hidden="true"><use href="#i-skip-f" /></svg>
+              </button>
+              <span class="readout tabular" role="status">0:12:03.400 / 0:24:10.000</span>
+              <button class="btn btn-outline" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>Marker
+              </button>
+              <span class="spacer"></span>
+              <button class="btn btn-ghost btn-icon" type="button" aria-label="Zoom out">
+                <svg class="icon" aria-hidden="true"><use href="#i-minus" /></svg></button
+              ><button class="btn btn-ghost btn-icon" type="button" aria-label="Zoom in">
+                <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg></button
+              ><button class="btn btn-ghost" type="button">Fit</button>
+            </div>
+            <div
+              class="lanes js-timeline"
+              tabindex="0"
+              role="slider"
+              aria-label="Playhead"
+              aria-valuetext="0:12:03.400 of 0:24:10.000"
+              data-span="0,1450"
+              data-playhead="723.4"
+              data-markers="481.267,990.5"
+              data-highlight="481.267,990.5"
+              data-ruler="0:00,8:00,16:00,24:10"
+              style="--wave-h: 40px"
+            ></div>
+            <div class="handles">
+              <span class="handle is-selected" style="left: 33.19%">2</span>
+              <span class="handle" style="left: 68.31%">3</span>
+            </div>
+          </div>
+          <div class="row-b">
+            <div class="panel panel-pad cut-panel">
+              <div class="cut-head">
+                <h2 class="section-title" id="cut-label-2">Cut</h2>
+                <div class="segmented" role="radiogroup" aria-labelledby="cut-label-2">
+                  <button class="seg" role="radio" aria-checked="false" type="button" tabindex="-1">
+                    Lossless
+                  </button>
+                  <button class="seg" role="radio" aria-checked="true" type="button">
+                    Precise
+                  </button>
+                </div>
+              </div>
+              <p class="caption muted">
+                Re-encodes each part with the H.264 encoder (Media Foundation), so it starts on its
+                marker's frame. Takes longer and slightly reduces quality.
+              </p>
+            </div>
+            <section class="panel panel-pad output" aria-label="Output">
+              <div class="output-cols">
+                <div>
+                  <div class="field">
+                    <span class="label">Folder</span>
+                    <div class="row">
+                      <input class="input" value="D:\Videos\Talks" readonly /><button
+                        class="btn btn-outline"
+                        type="button"
+                      >
+                        Change…
+                      </button>
+                    </div>
+                  </div>
+                  <label class="field">
+                    <span class="label">File name template</span>
+                    <input class="input" value="{name} - {index:02}" />
+                    <span class="help">Tokens: {name} {title} {index} {count} {start}</span>
+                  </label>
+                </div>
+                <div>
+                  <div class="field">
+                    <span class="label">Preview</span>
+                    <ul class="preview tabular">
+                      <li>talk - 01.mkv</li>
+                      <li>talk - 02.mkv</li>
+                      <li>talk - 03.mkv</li>
+                    </ul>
+                  </div>
+                  <div class="split-row">
+                    <button class="btn btn-primary" type="button">Split into 3 files</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">
+      Timeline close-ups (panel width 920 px): keyframe ticks, thumbnails, ghost line and shift
+    </h2>
+    <div style="display: grid; gap: 16px; width: 920px">
+      <div>
+        <p class="caption muted" style="margin-bottom: 6px">
+          Zoomed in to 20 s, lossless. Every keyframe has its own tick. The dotted ghost line is the
+          keyframe the cut snaps to; the bracket and label give the shift. Two thumbnails at the
+          right are still loading.
+        </p>
+        <div class="panel timeline">
+          <div
+            class="lanes js-timeline"
+            tabindex="0"
+            role="slider"
+            aria-label="Playhead"
+            aria-valuetext="0:08:03.100 of 0:24:10.000"
+            data-span="472,492"
+            data-playhead="483.1"
+            data-markers="481.267"
+            data-ghosts="480"
+            data-highlight="480,492"
+            data-loading="2"
+            data-kf="472,474,476,478,480,482.5,485,487,489,491"
+            data-ruler="7:52,7:56,8:00,8:04,8:08,8:12"
+          ></div>
+          <div class="handles">
+            <span class="bracket" style="left: 40%; width: 6.335%"></span>
+            <span class="shift-chip is-right tabular" style="left: 46.335%"
+              >starts 1.27 s earlier</span
+            >
+            <span class="handle is-selected" style="left: 46.335%">2</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="caption muted" style="margin-bottom: 6px">
+          Whole file, 2 hours, many keyframes. Where ticks would sit closer than 3 px, the lane
+          shows density instead: each 3 px column is a bar whose height grows with its keyframe
+          count.
+        </p>
+        <div class="panel timeline">
+          <div
+            class="lanes js-timeline"
+            tabindex="0"
+            role="slider"
+            aria-label="Playhead"
+            aria-valuetext="0:41:12.000 of 2:00:00.000"
+            data-span="0,7200"
+            data-playhead="2472"
+            data-markers=""
+            data-ruler="0:00,20:00,40:00,1:00:00,1:20:00,1:40:00,2:00:00"
+            data-dense="1"
+          ></div>
+          <div class="handles"></div>
+        </div>
+      </div>
+      <div>
+        <p class="caption muted" style="margin-bottom: 6px">
+          A video without audio: the waveform is a flat line labelled "No audio", and the Silence
+          tab is not offered (Manual and Interval only).
+        </p>
+        <div class="panel timeline">
+          <div
+            class="lanes js-timeline"
+            tabindex="0"
+            role="slider"
+            aria-label="Playhead"
+            aria-valuetext="0:00:21.000 of 0:03:00.000"
+            data-span="0,180"
+            data-playhead="21"
+            data-markers="60"
+            data-ghosts="59"
+            data-ruler="0:00,0:30,1:00,1:30,2:00,2:30,3:00"
+            data-silent="1"
+          ></div>
+          <div class="handles">
+            <span class="shift-chip tabular" style="left: 33.33%">−1.00 s</span>
+            <span class="handle" style="left: 33.33%">2</span>
+          </div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="How to place markers" style="margin-top: 8px">
+          <button class="tab" role="tab" aria-selected="true" type="button">Manual</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">Interval</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">Preview states</h2>
+    <div class="state-grid">
+      <div class="state-frame is-stack">
+        <p class="label">Fallback, audio plays: still frame at the playhead</p>
+        <div class="panel preview-panel">
+          <div class="video" role="img" aria-label="Still frame at 0:12:03.400">
+            <svg class="frame" aria-hidden="true"><use href="#scene" /></svg>
+            <span class="video-chip tabular"
+              ><svg class="icon" aria-hidden="true"><use href="#i-image" /></svg>Frame at
+              0:12:03.400</span
+            >
+          </div>
+          <div class="preview-note" role="status">
+            <svg class="icon" aria-hidden="true"><use href="#i-volume" /></svg>
+            <div>
+              <strong>Audio only.</strong> This video can't be previewed here. Still frames follow
+              the playhead.
+            </div>
+            <button class="btn btn-outline" type="button">Create 360p preview copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">Fallback, no sound either, while dragging the playhead</p>
+        <div class="panel preview-panel">
+          <div class="video" role="img" aria-label="Nearest keyframe to 0:12:03.400">
+            <svg class="frame" aria-hidden="true" style="filter: brightness(0.9)">
+              <use href="#scene" />
+            </svg>
+            <span class="video-chip"
+              ><svg class="icon" aria-hidden="true"><use href="#i-image" /></svg>Nearest keyframe
+              while dragging</span
+            >
+          </div>
+          <div class="preview-note" role="status">
+            <svg class="icon" aria-hidden="true"><use href="#i-eye-off" /></svg>
+            <div>
+              <strong>No preview.</strong> Neither the video nor its audio can be played here. Still
+              frames follow the playhead.
+            </div>
+            <button class="btn btn-outline" type="button">Create 360p preview copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">Creating the preview copy</p>
+        <div class="panel preview-panel">
+          <div class="video" role="img" aria-label="Still frame at 0:12:03.400">
+            <svg class="frame" aria-hidden="true"><use href="#scene" /></svg>
+            <span class="video-chip tabular"
+              ><svg class="icon" aria-hidden="true"><use href="#i-image" /></svg>Frame at
+              0:12:03.400</span
+            >
+          </div>
+          <div class="preview-note">
+            <svg class="icon spin" aria-hidden="true" style="color: var(--primary)">
+              <use href="#i-loader" />
+            </svg>
+            <div>
+              <span class="tabular" role="status">Creating a 360p preview copy… 42%</span>
+              <div
+                class="progress"
+                role="progressbar"
+                aria-label="Preview copy progress"
+                aria-valuenow="42"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <span style="width: 42%"></span>
+              </div>
+            </div>
+            <button class="btn btn-outline" type="button">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">Playing the preview copy</p>
+        <div class="panel preview-panel">
+          <div class="video" role="img" aria-label="Video preview from the preview copy">
+            <svg class="frame" aria-hidden="true" style="filter: blur(0.4px)">
+              <use href="#scene" />
+            </svg>
+            <span class="video-chip">Preview copy, 360p</span>
+          </div>
+          <div class="preview-note" role="status">
+            <svg class="icon" aria-hidden="true" style="color: var(--muted-foreground)">
+              <use href="#i-info" />
+            </svg>
+            <div class="muted">
+              Playing a 360p preview copy. Parts are cut from the original file. The copy is deleted
+              when you close the file.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">Loading a long file: details first, then the timeline</p>
+        <div class="panel file-bar">
+          <svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>
+          <span class="name">match.ts</span>
+          <span class="muted tabular">TS · 2:00:00.000 · 720 × 576 · 25 fps · MPEG-2 · MP2</span>
+        </div>
+        <div class="panel panel-pad" style="display: flex; flex-direction: column; gap: 8px">
+          <div class="row" style="justify-content: space-between">
+            <span class="tabular" role="status">Building the timeline… 35%</span>
+            <button class="btn btn-outline" type="button">Cancel</button>
+          </div>
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Timeline progress"
+            aria-valuenow="35"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <span style="width: 35%"></span>
+          </div>
+          <p class="caption muted">
+            You can play the video meanwhile. Markers and frame steps become available when the
+            timeline is ready.
+          </p>
+        </div>
+      </div>
+
+      <div class="state-frame is-stack">
+        <p class="label">Preview loading (up to 10 s while the app checks playback)</p>
+        <div class="panel preview-panel" style="height: 220px">
+          <div class="video" role="img" aria-label="Loading preview">
+            <span
+              class="video-chip"
+              role="status"
+              style="position: static; background: transparent; font-size: 13px"
+              ><svg class="icon spin" aria-hidden="true"><use href="#i-loader" /></svg>Loading
+              preview…</span
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">Cut panel states</h2>
+    <div class="state-grid">
+      <div class="state-frame">
+        <div class="panel panel-pad cut-panel" style="width: 100%">
+          <div class="cut-head">
+            <h2 class="section-title">Cut</h2>
+            <div class="segmented" role="radiogroup" aria-label="Cut">
+              <button class="seg" role="radio" aria-checked="false" type="button">Lossless</button>
+              <button class="seg" role="radio" aria-checked="true" type="button">Precise</button>
+            </div>
+          </div>
+          <div class="inline-warning" role="alert">
+            <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
+            <div>
+              <strong>No H.264 encoder works on this computer.</strong>
+              <p class="caption muted">
+                Precise cuts re-encode, and this video is H.264. Choose how to split:
+              </p>
+              <fieldset class="choice">
+                <legend class="visually-hidden">Split as</legend>
+                <label><input type="radio" name="fallback" /> WebM: VP9 video, Opus audio</label>
+                <label><input type="radio" name="fallback" /> Lossless cut on keyframes</label>
+              </fieldset>
+            </div>
+          </div>
+          <div class="split-row" style="margin-top: 4px">
+            <span class="help" id="why-1">Choose WebM or a lossless cut first.</span>
+            <button class="btn btn-primary" type="button" disabled aria-describedby="why-1">
+              Split into 3 files
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame is-stack">
+        <div class="panel panel-pad cut-panel">
+          <div class="cut-head">
+            <h2 class="section-title">Cut</h2>
+            <div class="segmented" role="radiogroup" aria-label="Cut">
+              <button class="seg" role="radio" aria-checked="false" type="button">Lossless</button>
+              <button class="seg" role="radio" aria-checked="true" type="button">Precise</button>
+            </div>
+          </div>
+          <p class="caption muted row" role="status">
+            <svg class="icon spin" aria-hidden="true"><use href="#i-loader" /></svg>Checking
+            encoders…
+          </p>
+        </div>
+        <div class="panel panel-pad cut-panel">
+          <div class="cut-head">
+            <h2 class="section-title">Cut</h2>
+            <div class="segmented" role="radiogroup" aria-label="Cut">
+              <button class="seg" role="radio" aria-checked="false" type="button">Lossless</button>
+              <button class="seg" role="radio" aria-checked="true" type="button">Precise</button>
+            </div>
+          </div>
+          <p class="caption muted">
+            Re-encodes each part as WebM (VP9 video, Opus audio), so it starts on its marker's
+            frame. Takes longer and slightly reduces quality. Names end in .webm.
+          </p>
+        </div>
+      </div>
+      <div class="state-frame is-stack">
+        <div class="panel panel-pad cut-panel">
+          <div class="cut-head">
+            <h2 class="section-title">Cut</h2>
+            <div class="segmented" role="radiogroup" aria-label="Cut">
+              <button class="seg" role="radio" aria-checked="false" type="button">Lossless</button>
+              <button class="seg" role="radio" aria-checked="true" type="button">Precise</button>
+            </div>
+          </div>
+          <div class="inline-warning" role="alert">
+            <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
+            <div>
+              <strong>The HEVC encoder here can't take this video.</strong>
+              <p class="caption muted">
+                It handles 8-bit video only, and this file is 10-bit. Choose how to split:
+              </p>
+              <fieldset class="choice">
+                <legend class="visually-hidden">Split as</legend>
+                <label
+                  ><input type="radio" name="fallback2" checked /> WebM: VP9 video, Opus
+                  audio</label
+                >
+                <label><input type="radio" name="fallback2" /> Lossless cut on keyframes</label>
+              </fieldset>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame is-stack">
+        <section class="panel panel-pad output" style="width: 100%" aria-label="Output">
+          <label class="field">
+            <span class="label">File name template</span>
+            <input class="input" value="{name}" />
+          </label>
+          <div class="field">
+            <span class="label">Preview</span>
+            <ul class="preview tabular" aria-label="File name preview" aria-describedby="src-err">
+              <li class="is-error">talk.mkv</li>
+              <li>talk (2).mkv</li>
+              <li>talk (3).mkv</li>
+            </ul>
+            <span class="help-error" id="src-err"
+              >“talk.mkv” is the source file, which is never overwritten. Change the template or the
+              folder.</span
+            >
+          </div>
+          <div class="split-row">
+            <button class="btn btn-primary" type="button" disabled aria-describedby="src-err">
+              Split into 3 files
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">Modes: Interval (equal parts) and Silence with suggestions</h2>
+    <div class="state-grid">
+      <div class="state-frame">
+        <div class="panel panel-pad" style="width: 100%">
+          <div class="tabs" role="tablist" aria-label="How to place markers">
+            <button class="tab" role="tab" aria-selected="false" type="button">Manual</button>
+            <button class="tab" role="tab" aria-selected="true" type="button">Interval</button>
+            <button class="tab" role="tab" aria-selected="false" type="button">Silence</button>
+          </div>
+          <div class="mode-row">
+            <label class="field"
+              ><span class="label"><input type="radio" name="iv" /> Every</span
+              ><span class="input-unit"
+                ><input
+                  class="input tabular"
+                  style="width: 56px"
+                  value="10"
+                  aria-label="Minutes"
+                  disabled
+                />
+                min
+                <input
+                  class="input tabular"
+                  style="width: 56px"
+                  value="0"
+                  aria-label="Seconds"
+                  disabled
+                />
+                s</span
+              ></label
+            >
+            <label class="field"
+              ><span class="label"><input type="radio" name="iv" checked /> Equal parts</span
+              ><input
+                class="input tabular"
+                style="width: 72px"
+                value="3"
+                aria-label="Number of parts"
+            /></label>
+            <button class="btn btn-outline" type="button">Generate markers</button>
+          </div>
+          <p class="caption muted">
+            A 30-minute video in 3 equal parts gets markers on the frames nearest 10:00 and 20:00.
+          </p>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="panel panel-pad" style="width: 100%">
+          <div class="tabs" role="tablist" aria-label="How to place markers">
+            <button class="tab" role="tab" aria-selected="false" type="button">Manual</button>
+            <button class="tab" role="tab" aria-selected="false" type="button">Interval</button>
+            <button class="tab" role="tab" aria-selected="true" type="button">Silence</button>
+          </div>
+          <div class="mode-row">
+            <label class="field"
+              ><span class="label">Threshold</span
+              ><span class="input-unit"
+                ><input
+                  class="input tabular"
+                  style="width: 64px"
+                  value="-50"
+                  aria-label="Silence threshold in decibels"
+                />
+                dB</span
+              ></label
+            >
+            <label class="field"
+              ><span class="label">Minimum silence</span
+              ><span class="input-unit"
+                ><input
+                  class="input tabular"
+                  style="width: 64px"
+                  value="1.5"
+                  aria-label="Minimum silence in seconds"
+                />
+                s</span
+              ></label
+            >
+            <button class="btn btn-outline" type="button">Detect silence</button>
+          </div>
+          <div class="row">
+            <span class="muted">1 marker suggested</span><span class="spacer"></span>
+            <button class="btn btn-outline" type="button">Accept all</button>
+            <button class="btn btn-ghost" type="button">Discard all</button>
+          </div>
+          <p class="caption muted" style="margin-top: 8px">
+            Suggested markers use the MP3 splitter's dashed style and "Suggested" label until
+            accepted; Split waits until they are accepted or discarded.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">Empty state and file problems (inline alerts)</h2>
+    <div class="state-grid">
+      <div class="state-frame" style="padding: 0">
+        <div
+          class="drop"
+          role="button"
+          tabindex="0"
+          aria-label="Open a video file, or drop one here"
+          style="margin: 20px; min-height: 220px"
+        >
+          <svg class="icon icon-lg" aria-hidden="true"><use href="#i-upload" /></svg>
+          <strong class="section-title">Drop a video file here</strong>
+          <span class="muted">or</span>
+          <button class="btn btn-primary" type="button">Open file…</button>
+          <span class="caption muted">MP4, MOV, MKV, WebM, AVI or TS. One file at a time.</span>
+        </div>
+      </div>
+      <div class="state-frame is-stack">
+        <div class="alert alert-warning" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
+          <div>
+            <strong>Drop one file at a time</strong>
+            <p>The video splitter opens one file at a time. Nothing was opened.</p>
+          </div>
+        </div>
+        <div class="alert alert-error" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-error" /></svg>
+          <div>
+            <strong>No video in this file</strong>
+            <p>
+              “interview.flac” has no video stream. talk.mkv is still open. To convert audio, use
+              the Media Converter.
+            </p>
+          </div>
+        </div>
+        <div class="alert alert-error" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-error" /></svg>
+          <div>
+            <strong>File not found</strong>
+            <p>“talk-final.mp4” was moved or deleted. Choose the file again.</p>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame is-stack">
+        <div class="alert alert-error" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-error" /></svg>
+          <div>
+            <strong>Can't read this file as video</strong>
+            <p>“notes.mp4” is not a media file, whatever its name says. Choose a different file.</p>
+          </div>
+        </div>
+        <div class="alert alert-warning" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
+          <div>
+            <strong>Video engine unavailable</strong>
+            <p>
+              The video engine needs the system library libva.so.2, which is missing. Install libva
+              with your package manager, then restart Desktop Toolkits.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame is-stack">
+        <div class="alert alert-error" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="#i-error" /></svg>
+          <div>
+            <strong>Folder is not writable</strong>
+            <p>
+              Desktop Toolkits can't write to D:\Archive. Nothing was written. Choose another
+              folder.
+            </p>
+          </div>
+        </div>
+        <label class="field">
+          <span class="label">File name template</span>
+          <input class="input input-error" value="{name} {lang}" aria-invalid="true" />
+          <span class="help-error"
+            >Unknown token {lang}. Use one of: {name} {title} {index} {count} {start}</span
+          >
+        </label>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">Dialogs (the MP3 splitter's dialogs, reused with video wording)</h2>
+    <div class="state-grid">
+      <div class="state-frame">
+        <div class="dialog" role="alertdialog" aria-label="Open another file?">
+          <h2 class="section-title">Open another file?</h2>
+          <p class="muted">The 2 markers on talk.mkv will be discarded.</p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Keep current file</button
+            ><button class="btn btn-primary" type="button">Open file</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="alertdialog" aria-label="Replace 2 markers?">
+          <h2 class="section-title">Replace 2 markers?</h2>
+          <p class="muted">Generating markers will replace the markers you placed.</p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Keep markers</button
+            ><button class="btn btn-primary" type="button">Replace markers</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="alertdialog" aria-label="Replace 2 existing files?">
+          <h2 class="section-title">Replace 2 existing files?</h2>
+          <p class="muted">These files already exist in D:\Videos\Talks and will be replaced.</p>
+          <ul class="file-list tabular">
+            <li>talk - 01.mkv</li>
+            <li>talk - 02.mkv</li>
+          </ul>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Go back</button
+            ><button class="btn btn-destructive" type="button">Replace 2 files</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="dialog" aria-label="Splitting talk.mkv">
+          <h2 class="section-title">Splitting talk.mkv</h2>
+          <p class="muted tabular" role="status">Writing part 2 of 3: talk - 02.mkv</p>
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Split progress"
+            aria-valuenow="48"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <span style="width: 48%"></span>
+          </div>
+          <p class="caption muted tabular">48%</p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="dialog" aria-label="3 files written">
+          <div class="dialog-header">
+            <svg class="icon icon-lg success-icon" aria-hidden="true"><use href="#i-ok" /></svg>
+            <h2 class="section-title">3 files written</h2>
+          </div>
+          <ul class="file-list tabular">
+            <li><span>talk - 01.mkv</span><span class="muted">412.6 MB</span></li>
+            <li><span>talk - 02.mkv</span><span class="muted">436.1 MB</span></li>
+            <li><span>talk - 03.mkv</span><span class="muted">395.0 MB</span></li>
+          </ul>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button
+            ><button class="btn btn-primary" type="button">Open folder</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="dialog" aria-label="Split cancelled">
+          <h2 class="section-title">Split cancelled</h2>
+          <p class="muted">2 of 5 files were written. No partial file was left.</p>
+          <ul class="file-list tabular">
+            <li>talk - 01.mkv</li>
+            <li>talk - 02.mkv</li>
+          </ul>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button
+            ><button class="btn btn-outline" type="button">Open folder</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="alertdialog" aria-label="The disk is full">
+          <div class="dialog-header">
+            <svg class="icon icon-lg" aria-hidden="true" style="color: var(--destructive)">
+              <use href="#i-error" />
+            </svg>
+            <h2 class="section-title">The disk is full</h2>
+          </div>
+          <p class="muted">
+            Part 3 could not be written to D:\Videos\Talks, and no partial file was left. Free up
+            space or choose another folder. These files were written:
+          </p>
+          <ul class="file-list tabular">
+            <li>talk - 01.mkv</li>
+            <li>talk - 02.mkv</li>
+          </ul>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button
+            ><button class="btn btn-outline" type="button">Open folder</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="alertdialog" aria-label="The split failed in the media engine">
+          <div class="dialog-header">
+            <svg class="icon icon-lg" aria-hidden="true" style="color: var(--destructive)">
+              <use href="#i-error" />
+            </svg>
+            <h2 class="section-title">The split failed in the media engine</h2>
+          </div>
+          <p class="muted">
+            The engine stopped while writing part 2. No partial file was left. Try again; if it
+            fails again, the file may be damaged. Written so far:
+          </p>
+          <ul class="file-list tabular">
+            <li>talk - 01.mkv</li>
+          </ul>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button
+            ><button class="btn btn-outline" type="button">Open folder</button>
+          </div>
+        </div>
+      </div>
+      <div class="state-frame">
+        <div class="dialog" role="alertdialog" aria-label="A file with this name appeared">
+          <div class="dialog-header">
+            <svg class="icon icon-lg" aria-hidden="true" style="color: var(--destructive)">
+              <use href="#i-error" />
+            </svg>
+            <h2 class="section-title">A file with this name appeared</h2>
+          </div>
+          <p class="muted">
+            “talk - 03.mkv” was created by something else after you confirmed, so it was not
+            replaced and the split stopped. Written so far: talk - 01.mkv, talk - 02.mkv.
+          </p>
+          <div class="dialog-actions">
+            <button class="btn btn-outline" type="button">Close</button
+            ><button class="btn btn-outline" type="button">Open folder</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 class="mockup-label">
+      Shell changes in this change: three Multimedia tools, separate engine checks, About credits.
+      First: the video engine is still being checked, and the MP3 Splitter is already usable.
+    </h2>
+    <div class="window" style="height: 420px">
+      <nav class="sidebar" aria-label="Tools">
+        <div class="brand">Desktop Toolkits</div>
+        <a class="nav-item is-current" href="#" aria-current="page"
+          ><svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Catalogue</a
+        >
+        <div role="group" aria-label="Multimedia">
+          <div class="nav-heading">Multimedia</div>
+          <a class="nav-item" href="#"
+            ><svg class="icon" aria-hidden="true"><use href="#i-scissors" /></svg>MP3 Splitter</a
+          >
+          <span class="nav-item is-disabled" aria-disabled="true" title="Checking the video engine…"
+            ><svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>Video Splitter</span
+          >
+          <span class="nav-item is-disabled" aria-disabled="true" title="Checking the video engine…"
+            ><svg class="icon" aria-hidden="true"><use href="#i-convert" /></svg>Media
+            Converter</span
+          >
+        </div>
+      </nav>
+      <main class="main">
+        <div class="page-header">
+          <h1 class="page-title">Catalogue</h1>
+          <p class="muted">Small tools that each do one job.</p>
+        </div>
+        <section class="content">
+          <h2 class="caption-heading">Multimedia</h2>
+          <div class="card-grid">
+            <button class="tool-card" type="button">
+              <svg class="icon icon-lg" aria-hidden="true"><use href="#i-scissors" /></svg>
+              <span class="section-title">MP3 Splitter</span>
+              <span class="muted">Split an MP3 into parts without re-encoding.</span>
+            </button>
+            <button class="tool-card" type="button" aria-disabled="true" aria-describedby="chk">
+              <svg class="icon icon-lg" aria-hidden="true"><use href="#i-film" /></svg>
+              <span class="section-title">Video Splitter</span>
+              <span class="muted"
+                >Cut a video into parts, losslessly on keyframes or frame-exact.</span
+              >
+              <span class="spinner-row" id="chk"
+                ><svg class="icon spin" aria-hidden="true"><use href="#i-loader" /></svg>Checking
+                the video engine…</span
+              >
+            </button>
+            <button class="tool-card" type="button" aria-disabled="true" aria-describedby="chk">
+              <svg class="icon icon-lg" aria-hidden="true"><use href="#i-convert" /></svg>
+              <span class="section-title">Media Converter</span>
+              <span class="muted">Convert video and audio between formats.</span>
+              <span class="spinner-row"
+                ><svg class="icon spin" aria-hidden="true"><use href="#i-loader" /></svg>Checking
+                the video engine…</span
+              >
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="window" style="height: 400px; margin-top: 20px">
+      <nav class="sidebar" aria-label="Tools">
+        <div class="brand">Desktop Toolkits</div>
+        <a class="nav-item is-current" href="#" aria-current="page"
+          ><svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Catalogue</a
+        >
+        <div role="group" aria-label="Multimedia">
+          <div class="nav-heading">Multimedia</div>
+          <a class="nav-item" href="#"
+            ><svg class="icon" aria-hidden="true"><use href="#i-scissors" /></svg>MP3 Splitter</a
+          >
+          <span
+            class="nav-item is-disabled"
+            aria-disabled="true"
+            title="The video engine needs libva.so.2"
+            ><svg class="icon" aria-hidden="true"><use href="#i-film" /></svg>Video Splitter</span
+          >
+          <span
+            class="nav-item is-disabled"
+            aria-disabled="true"
+            title="The video engine needs libva.so.2"
+            ><svg class="icon" aria-hidden="true"><use href="#i-convert" /></svg>Media
+            Converter</span
+          >
+        </div>
+      </nav>
+      <main class="main">
+        <div class="page-header">
+          <h1 class="page-title">Catalogue</h1>
+          <p class="muted">Small tools that each do one job.</p>
+        </div>
+        <section class="content">
+          <div class="alert alert-warning" role="alert">
+            <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
+            <div>
+              <strong>Video engine unavailable</strong>
+              <p>
+                It needs the system library libva.so.2, which is missing. Install libva with your
+                package manager, then restart Desktop Toolkits. The MP3 Splitter still works.
+              </p>
+            </div>
+          </div>
+          <div class="card-grid">
+            <button class="tool-card" type="button">
+              <svg class="icon icon-lg" aria-hidden="true"><use href="#i-scissors" /></svg>
+              <span class="section-title">MP3 Splitter</span>
+              <span class="muted">Split an MP3 into parts without re-encoding.</span>
+            </button>
+            <button
+              class="tool-card"
+              type="button"
+              disabled
+              title="The video engine needs libva.so.2"
+            >
+              <span class="section-title">Video Splitter</span>
+              <span class="muted"
+                >Cut a video into parts, losslessly on keyframes or frame-exact.</span
+              >
+              <span class="caption muted">Unavailable: needs libva.so.2</span>
+            </button>
+            <button
+              class="tool-card"
+              type="button"
+              disabled
+              title="The video engine needs libva.so.2"
+            >
+              <span class="section-title">Media Converter</span>
+              <span class="muted">Convert video and audio between formats.</span>
+              <span class="caption muted">Unavailable: needs libva.so.2</span>
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="window window-dimmed" style="height: 620px; margin-top: 20px">
+      <div class="dialog" role="dialog" aria-label="About Desktop Toolkits" style="width: 540px">
+        <div class="dialog-header">
+          <div class="app-icon" aria-hidden="true">DT</div>
+          <div>
+            <h2 class="section-title">Desktop Toolkits</h2>
+            <p class="muted tabular">Version 0.1.0</p>
+          </div>
+        </div>
+        <h3 class="label">Third-party software</h3>
+        <p>
+          This app includes two builds of <strong>FFmpeg</strong>, licensed under the GNU Lesser
+          General Public License version 2.1 or later. FFmpeg is a trademark of Fabrice Bellard.
+        </p>
+        <div
+          class="licence"
+          tabindex="0"
+          role="region"
+          aria-label="GNU Lesser General Public License text"
+        >
+          GNU LESSER GENERAL PUBLIC LICENSE<br />Version 2.1, February 1999<br /><br />Copyright (C)
+          1991, 1999 Free Software Foundation, Inc. …
+        </div>
+        <p><a href="#">Audio engine source code</a> · <a href="#">Video engine source code</a></p>
+        <h3 class="label">Libraries in the video engine</h3>
+        <ul class="credits" aria-label="Libraries in the video engine">
+          <li><span>libvpx (VP9)</span><a href="#">BSD 3-Clause</a></li>
+          <li><span>SVT-AV1 (AV1 encoding)</span><a href="#">BSD 3-Clause Clear</a></li>
+          <li><span>dav1d (AV1 decoding)</span><a href="#">BSD 2-Clause</a></li>
+          <li><span>libopus (Opus)</span><a href="#">BSD 3-Clause</a></li>
+          <li><span>LAME (MP3)</span><a href="#">LGPL 2.0 or later</a></li>
+        </ul>
+        <p class="caption muted">
+          Inter typeface © The Inter Project Authors, SIL Open Font License 1.1.
+        </p>
+        <div class="dialog-actions">
+          <button class="btn btn-outline" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Optional size check: open with #960x640 to render the first editor at another size.
+      const size = location.hash.match(/^#(\d+)x(\d+)$/);
+      if (size) {
+        const editor = document.getElementById("editor");
+        editor.style.width = size[1] + "px";
+        editor.style.height = size[2] + "px";
+        if (+size[1] < 1100) editor.classList.add("is-narrow");
+      }
+
+      // Deterministic placeholder content for the timelines. Real lanes are drawn on canvases.
+      let seed = 11;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const ns = "http://www.w3.org/2000/svg";
+
+      function keyframes(duration, dense) {
+        // Mostly 2 s GOPs, with busier and calmer stretches, plus the keyframes the markers snap to.
+        const list = [0];
+        let t = 0;
+        while (t < duration) {
+          const phase = Math.sin(t / (dense ? 400 : 90));
+          t += phase > 0.5 ? 1 : phase < -0.6 ? 4 + rand() * 4 : 2;
+          if (t < duration) list.push(+t.toFixed(3));
+        }
+        return list.concat([480, 988.733, 59]).sort((a, b) => a - b);
+      }
+
+      for (const el of document.querySelectorAll(".js-timeline")) {
+        const [from, to] = el.dataset.span.split(",").map(Number);
+        const pct = (t) => ((t - from) / (to - from)) * 100;
+        const list = (name) => (el.dataset[name] ? el.dataset[name].split(",").map(Number) : []);
+
+        const ruler = document.createElement("div");
+        ruler.className = "ruler tabular";
+        ruler.setAttribute("aria-hidden", "true");
+        for (const label of el.dataset.ruler.split(",")) {
+          const s = document.createElement("span");
+          s.textContent = label;
+          ruler.appendChild(s);
+        }
+        el.appendChild(ruler);
+
+        const track = document.createElement("div");
+        track.className = "track";
+        el.appendChild(track);
+
+        // Keyframe lane: ticks, or a density band when ticks would be closer than 3 px.
+        const lane = document.createElement("div");
+        lane.className = "kf-lane";
+        lane.setAttribute("aria-hidden", "true");
+        track.appendChild(lane);
+        const width = el.clientWidth || 900;
+        const ghosts = list("ghosts");
+        const marks = list("markers");
+        const kfs = (el.dataset.kf ? list("kf") : keyframes(to, el.dataset.dense))
+          .filter((t) => t >= from && t <= to)
+          // A cut snaps to the keyframe at or before its marker, so none lies between them.
+          .filter((t) => !ghosts.some((g, i) => t > g && t <= marks[i]))
+          .filter((t, i, all) => t !== all[i - 1]);
+        const minGap = Math.min(...kfs.slice(1).map((t, i) => t - kfs[i]));
+        if ((minGap / (to - from)) * width < 3) {
+          lane.classList.add("is-density");
+          const cols = Math.floor(width / 3);
+          const counts = new Array(cols).fill(0);
+          for (const t of kfs) counts[Math.min(cols - 1, Math.floor((pct(t) / 100) * cols))]++;
+          const max = Math.max(...counts);
+          counts.forEach((c, i) => {
+            if (!c) return;
+            const bar = document.createElement("i");
+            bar.style.left = (i / cols) * 100 + "%";
+            bar.style.height = Math.max(2, Math.round((c / max) * 10)) + "px";
+            lane.appendChild(bar);
+          });
+        } else {
+          for (const t of kfs) {
+            const tick = document.createElement("i");
+            tick.style.left = pct(t) + "%";
+            lane.appendChild(tick);
+          }
+        }
+
+        // Thumbnail strip for the visible span.
+        const thumbs = document.createElement("div");
+        thumbs.className = "thumbs";
+        thumbs.setAttribute("aria-hidden", "true");
+        const count = Math.max(4, Math.floor(width / 64));
+        const loading = Number(el.dataset.loading || 0);
+        for (let i = 0; i < count; i++) {
+          if (i >= count - loading) {
+            const ph = document.createElement("div");
+            ph.className = "is-loading";
+            thumbs.appendChild(ph);
+            continue;
+          }
+          const svg = document.createElementNS(ns, "svg");
+          svg.setAttribute("viewBox", "0 0 160 90");
+          svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
+          svg.style.filter = `hue-rotate(${(i * 47) % 360}deg) brightness(${0.85 + rand() * 0.3})`;
+          const use = document.createElementNS(ns, "use");
+          use.setAttribute("href", "#scene");
+          svg.appendChild(use);
+          thumbs.appendChild(svg);
+        }
+        track.appendChild(thumbs);
+
+        // Waveform.
+        const area = document.createElement("div");
+        area.className = "wave-area";
+        area.setAttribute("aria-hidden", "true");
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("preserveAspectRatio", "none");
+        const bars = 500;
+        svg.setAttribute("viewBox", `0 0 ${bars} 100`);
+        const played = pct(Number(el.dataset.playhead)) / 100;
+        for (let i = 0; i < bars; i++) {
+          const silent = el.dataset.silent;
+          const h = silent
+            ? 1
+            : Math.max(1, (0.3 + 0.5 * Math.abs(Math.sin(i / 13)) * rand()) * 92);
+          const r = document.createElementNS(ns, "rect");
+          r.setAttribute("x", i + 0.15);
+          r.setAttribute("width", 0.7);
+          r.setAttribute("y", 50 - h / 2);
+          r.setAttribute("height", h);
+          r.setAttribute("fill", i / bars < played ? "var(--wave-progress)" : "var(--wave)");
+          svg.appendChild(r);
+        }
+        area.appendChild(svg);
+        if (el.dataset.silent) {
+          const label = document.createElement("span");
+          label.className = "no-audio";
+          label.textContent = "No audio";
+          area.appendChild(label);
+        }
+        track.appendChild(area);
+
+        // Overlays across the whole track.
+        const hl = list("highlight");
+        if (hl.length) {
+          const h = document.createElement("div");
+          h.className = "segment-highlight";
+          h.style.left = pct(hl[0]) + "%";
+          h.style.width = pct(hl[1]) - pct(hl[0]) + "%";
+          track.appendChild(h);
+        }
+        const line = (cls, t) => {
+          const d = document.createElement("div");
+          d.className = "line " + cls;
+          d.style.left = pct(t) + "%";
+          track.appendChild(d);
+        };
+        ghosts.forEach((t) => line("ghost", t));
+        marks.forEach((t) => line("marker", t));
+        line("playhead", Number(el.dataset.playhead));
+      }
+    </script>
+  </body>
+</html>
