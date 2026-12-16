@@ -181,7 +181,7 @@ export async function playMutedFor(millis: number): Promise<number> {
 /** Records the media time of every frame the preview presents, with `requestVideoFrameCallback`.
  *  Where the engine lacks it, records `currentTime` after each seek instead, and says so. */
 export async function watchPresentedFrames(): Promise<"requestVideoFrameCallback" | "seeked"> {
-  return browser.execute(() => {
+  const mode = await browser.execute(() => {
     const page = window as unknown as Page;
     const v = document.querySelector("video") as FrameCallbackVideo | null;
     if (!v) throw new Error("there is no video element");
@@ -201,6 +201,10 @@ export async function watchPresentedFrames(): Promise<"requestVideoFrameCallback
     }
     return mode;
   });
+  if (mode === "seeked") {
+    console.warn("this webview has no requestVideoFrameCallback; frames are read after each seek");
+  }
+  return mode;
 }
 
 /** Runs `action`, then returns the media time of the last frame presented once the preview has
