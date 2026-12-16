@@ -207,6 +207,8 @@ pub struct ConversionResult {
     /// The written file.
     pub output: Option<String>,
     pub size_bytes: Option<u64>,
+    /// The written file's duration, read back from it.
+    pub duration_secs: Option<f64>,
     /// The output's file name when it already exists.
     pub conflict: Option<String>,
     pub error: Option<AppError>,
@@ -218,6 +220,7 @@ impl ConversionResult {
             status,
             output: None,
             size_bytes: None,
+            duration_secs: None,
             conflict: None,
             error,
         }
@@ -247,11 +250,20 @@ pub async fn run_conversion(
     }
     let _encoder = encoders.using(plan.video_encoder.as_ref());
     match media_execute(ff, &plan, plan.conflict && confirmed, token, on_progress).await {
-        Ok(output) => Ok(ConversionResult {
-            size_bytes: std::fs::metadata(&output).map(|m| m.len()).ok(),
-            output: Some(output.display().to_string()),
-            ..ConversionResult::ended(ConversionStatus::Completed, None)
-        }),
+        Ok(output) => {
+            // The file is written; a failed read-back only leaves its duration unknown.
+            let duration_secs = cache
+                .media_info(ff, &output, token)
+                .await
+                .ok()
+                .and_then(|(info, _)| info.duration_secs);
+            Ok(ConversionResult {
+                size_bytes: std::fs::metadata(&output).map(|m| m.len()).ok(),
+                duration_secs,
+                output: Some(output.display().to_string()),
+                ..ConversionResult::ended(ConversionStatus::Completed, None)
+            })
+        }
         Err(media_core::MediaError::Cancelled) => {
             Ok(ConversionResult::ended(ConversionStatus::Cancelled, None))
         }
@@ -465,6 +477,7 @@ mod tests {
                 .unwrap();
         assert_eq!(result["status"], "conflict");
         assert!(result["sizeBytes"].is_null());
+        assert!(result["durationSecs"].is_null());
     }
 
     fn convert_request(input: &Path, out: &Path, target: Target, stem: &str) -> ConvertRequest {
@@ -554,6 +567,9 @@ mod tests {
         );
         assert_ne!(std::fs::read(&output).unwrap(), b"keep me");
         assert_eq!(progress.last(), Some(&1.0));
+        let (source, _) = cache.media_info(&ff, &input, &token).await.unwrap();
+        let (expected, got) = (source.duration_secs.unwrap(), result.duration_secs.unwrap());
+        assert!((expected - got).abs() < 0.1, "{expected} vs {got}");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -569,6 +585,7 @@ mod tests {
                 codec: VideoCodec::H264,
                 resolution: media_core::Resolution::Source,
                 quality: Quality::Balanced,
+                audio: None,
             },
             "",
         );

@@ -68,7 +68,7 @@ How Desktop Toolkits is put together. The rules behind these choices are in
 | `discard_preview_copy`   | Video: delete a preview copy by its id                                        |
 | `encoder_support`        | Which H.264 and HEVC operating-system encoders work here; `recheck` probes    |
 | `plan_conversion`        | Converter: output name, encoder, left-out streams, or why it cannot run       |
-| `execute_conversion`     | Converter: convert (job), with progress                                       |
+| `execute_conversion`     | Converter: convert (job), with progress; returns the output's size and length |
 
 Arguments are camelCase in TypeScript and snake_case in Rust; Tauri converts them. Every command
 validates its arguments in Rust. `execute_split` rebuilds the plan from the markers and options it

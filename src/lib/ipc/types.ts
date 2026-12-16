@@ -296,6 +296,9 @@ export type Target =
       codec: VideoCodec;
       resolution: Resolution;
       quality: Quality;
+      /** One of the format's audio codecs (AAC or Opus in MKV); null for the one that goes
+       *  with `codec`. */
+      audio: AudioCodec | null;
     }
   | { kind: "audio"; format: AudioFormat; quality: Quality };
 
@@ -336,6 +339,8 @@ export interface ConversionResult {
   status: ConversionStatus;
   output: string | null;
   sizeBytes: number | null;
+  /** The written file's duration, read back from it. */
+  durationSecs: number | null;
   /** The output's file name when it already exists and was not confirmed. */
   conflict: string | null;
   error: AppError | null;

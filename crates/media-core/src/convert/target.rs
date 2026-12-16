@@ -39,7 +39,16 @@ impl VideoFormat {
         }
     }
 
-    /// The audio codec that goes with `video` in this format.
+    /// The audio codecs this format offers: one for MP4 and WebM, both for MKV.
+    pub fn audio_codecs(self) -> &'static [AudioCodec] {
+        match self {
+            VideoFormat::Mp4 => &[AudioCodec::Aac],
+            VideoFormat::Webm => &[AudioCodec::Opus],
+            VideoFormat::Mkv => &[AudioCodec::Aac, AudioCodec::Opus],
+        }
+    }
+
+    /// The audio codec that goes with `video` in this format when none is chosen.
     pub fn audio_codec(self, video: VideoCodec) -> AudioCodec {
         match (self, video) {
             (VideoFormat::Webm, _) | (VideoFormat::Mkv, VideoCodec::Vp9 | VideoCodec::Av1) => {
@@ -144,6 +153,9 @@ pub enum Target {
         resolution: Resolution,
         #[serde(default)]
         quality: Quality,
+        /// The audio codec, one of the format's; `None` for the one that goes with `codec`.
+        #[serde(default)]
+        audio: Option<AudioCodec>,
     },
     Audio {
         format: AudioFormat,
@@ -341,6 +353,12 @@ mod tests {
             AudioCodec::Aac
         );
         assert!(!VideoFormat::Mp4.codecs().contains(&VideoCodec::Vp9));
+        assert_eq!(VideoFormat::Mp4.audio_codecs(), [AudioCodec::Aac]);
+        assert_eq!(VideoFormat::Webm.audio_codecs(), [AudioCodec::Opus]);
+        assert_eq!(
+            VideoFormat::Mkv.audio_codecs(),
+            [AudioCodec::Aac, AudioCodec::Opus]
+        );
     }
 
     #[test]

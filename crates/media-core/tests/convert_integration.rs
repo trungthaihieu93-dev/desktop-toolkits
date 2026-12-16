@@ -92,6 +92,7 @@ async fn converts_video_to_av1_webm_at_a_lower_resolution() {
             codec: VideoCodec::Av1,
             resolution: Resolution::P480,
             quality: Quality::Small,
+            audio: None,
         },
     )
     .await;
@@ -220,6 +221,7 @@ async fn encodes_mp4_with_the_operating_systems_h264_encoder() {
             codec: VideoCodec::H264,
             resolution: Resolution::Source,
             quality: Quality::Balanced,
+            audio: None,
         },
     )
     .await;
@@ -240,6 +242,7 @@ async fn never_touches_the_source_and_respects_existing_files() {
         codec: VideoCodec::Vp9,
         resolution: Resolution::Source,
         quality: Quality::Small,
+        audio: None,
     };
     // Same format, same folder: the default name is not the source's.
     let plan = plan_conversion(

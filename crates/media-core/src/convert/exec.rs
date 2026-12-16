@@ -126,6 +126,7 @@ pub fn plan_conversion(
             codec,
             resolution,
             quality: _,
+            audio,
         } => {
             let video = info.video.as_ref().ok_or_else(|| {
                 MediaError::InvalidSettings("this file has no video to convert".into())
@@ -148,8 +149,17 @@ pub fn plan_conversion(
                     streams.out_height = height;
                 }
             }
+            if let Some(audio) = audio
+                && !format.audio_codecs().contains(audio)
+            {
+                return Err(MediaError::InvalidSettings(format!(
+                    "{} cannot hold this audio codec",
+                    container.extension().to_uppercase()
+                )));
+            }
             streams.video = Some(video.index);
-            audio_codec = (!info.audio.is_empty()).then(|| format.audio_codec(*codec));
+            audio_codec = (!info.audio.is_empty())
+                .then(|| audio.unwrap_or_else(|| format.audio_codec(*codec)));
             match choose_encoder(*codec, video, encoders) {
                 Ok(encoder) => video_encoder = Some(encoder),
                 Err(reason) => unavailable = Some(reason),
@@ -534,6 +544,7 @@ mod tests {
             codec: VideoCodec::Vp9,
             resolution: Resolution::Source,
             quality: Quality::Balanced,
+            audio: None,
         };
         let plan = plan_conversion(&info, None, &request(dir.path(), target)).unwrap();
         assert_eq!(plan.file_name, "clip (converted).mkv");
@@ -551,6 +562,7 @@ mod tests {
                 codec: VideoCodec::Vp9,
                 resolution: Resolution::Source,
                 quality: Quality::Balanced,
+                audio: None,
             },
         );
         req.file_stem = "CLIP".into();
@@ -610,6 +622,7 @@ mod tests {
                     codec: VideoCodec::H264,
                     resolution: Resolution::P720,
                     quality: Quality::High,
+                    audio: None,
                 },
             ),
         )
@@ -624,6 +637,42 @@ mod tests {
     }
 
     #[test]
+    fn mkv_takes_either_audio_codec_and_mp4_only_aac() {
+        let dir = tempfile::tempdir().unwrap();
+        let info = media(dir.path(), Container::Mp4, Some("h264"), &["aac"]);
+        let video = |format, audio| Target::Video {
+            format,
+            codec: VideoCodec::Vp9,
+            resolution: Resolution::Source,
+            quality: Quality::Balanced,
+            audio,
+        };
+        let mkv = plan_conversion(
+            &info,
+            None,
+            &request(dir.path(), video(VideoFormat::Mkv, Some(AudioCodec::Aac))),
+        )
+        .unwrap();
+        assert_eq!(mkv.audio_codec, Some(AudioCodec::Aac));
+        assert!(joined(&mkv).contains("-c:a aac"), "{}", joined(&mkv));
+        let paired = plan_conversion(
+            &info,
+            None,
+            &request(dir.path(), video(VideoFormat::Mkv, None)),
+        )
+        .unwrap();
+        assert_eq!(paired.audio_codec, Some(AudioCodec::Opus));
+        assert!(matches!(
+            plan_conversion(
+                &info,
+                None,
+                &request(dir.path(), video(VideoFormat::Webm, Some(AudioCodec::Aac)))
+            ),
+            Err(MediaError::InvalidSettings(_))
+        ));
+    }
+
+    #[test]
     fn an_unavailable_encoder_is_explained_and_upscaling_refused() {
         let dir = tempfile::tempdir().unwrap();
         let info = media(dir.path(), Container::Mkv, Some("h264"), &["aac"]);
@@ -632,6 +681,7 @@ mod tests {
             codec: VideoCodec::Hevc,
             resolution: Resolution::Source,
             quality: Quality::Balanced,
+            audio: None,
         };
         let plan = plan_conversion(&info, Some(&mf()), &request(dir.path(), hevc)).unwrap();
         assert_eq!(
@@ -643,6 +693,7 @@ mod tests {
             codec: VideoCodec::Vp9,
             resolution: Resolution::P2160,
             quality: Quality::Balanced,
+            audio: None,
         };
         assert!(matches!(
             plan_conversion(&info, None, &request(dir.path(), upscale)),
