@@ -5,6 +5,7 @@ import {
   formatClock,
   formatMillis,
   formatSampleRate,
+  formatSize,
   parseClock,
 } from "./format";
 
@@ -56,5 +57,16 @@ describe("formatMillis and parseClock", () => {
     expect(parseClock("0:61:00")).toBeNull();
     expect(parseClock("abc")).toBeNull();
     expect(parseClock("")).toBeNull();
+  });
+});
+
+describe("formatSize", () => {
+  it("formats sizes in decimal units with one decimal", () => {
+    expect(formatSize(0)).toBe("0 bytes");
+    expect(formatSize(512)).toBe("512 bytes");
+    expect(formatSize(48_200)).toBe("48.2 kB");
+    expect(formatSize(182_400_000)).toBe("182.4 MB");
+    expect(formatSize(999_999)).toBe("1.0 MB");
+    expect(formatSize(1_500_000_000)).toBe("1.5 GB");
   });
 });

@@ -73,30 +73,42 @@ export function ConflictDialog({
   folder,
   onReplace,
   onBack,
+  single = false,
 }: {
   names: string[];
   folder: string;
   onReplace: () => void;
   onBack: () => void;
+  /** For a tool that writes one file: the question names that file. */
+  single?: boolean;
 }) {
   const n = names.length;
+  const named = single && n === 1;
   return (
     <Dialog open onOpenChange={(open) => !open && onBack()}>
       <DialogContent role="alertdialog" showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>{`Replace ${n} existing ${n === 1 ? "file" : "files"}?`}</DialogTitle>
+          <DialogTitle>
+            {named
+              ? `Replace ${names[0]}?`
+              : `Replace ${n} existing ${n === 1 ? "file" : "files"}?`}
+          </DialogTitle>
           <DialogDescription>
-            {n === 1 ? "This file already exists" : "These files already exist"} in {folder} and
-            will be replaced.
+            {named
+              ? "A file with this name already exists"
+              : n === 1
+                ? "This file already exists"
+                : "These files already exist"}{" "}
+            in {folder} and will be replaced.
           </DialogDescription>
         </DialogHeader>
-        <FileList paths={names} />
+        {!named && <FileList paths={names} />}
         <DialogFooter>
           <Button variant="outline" onClick={onBack}>
             Go back
           </Button>
           <Button variant="destructive" onClick={onReplace}>
-            {`Replace ${n} ${n === 1 ? "file" : "files"}`}
+            {named ? "Replace file" : `Replace ${n} ${n === 1 ? "file" : "files"}`}
           </Button>
         </DialogFooter>
       </DialogContent>

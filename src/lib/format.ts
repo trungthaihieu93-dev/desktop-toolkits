@@ -57,3 +57,16 @@ export function dirName(path: string): string {
   const index = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return index > 0 ? path.slice(0, index) : path;
 }
+
+/** A file size in decimal units: `512 bytes`, `48.2 kB`, `182.4 MB`, `1.5 GB`. */
+export function formatSize(bytes: number): string {
+  if (bytes < 1000) return `${Math.max(0, Math.round(bytes))} bytes`;
+  const units = ["kB", "MB", "GB", "TB"];
+  let value = bytes / 1000;
+  let unit = 0;
+  while (value >= 999.95 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
+  return `${value.toFixed(1)} ${units[unit]}`;
+}

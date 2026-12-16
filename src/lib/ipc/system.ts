@@ -48,6 +48,19 @@ export async function pickVideoFile(): Promise<string | null> {
   return typeof picked === "string" ? picked : null;
 }
 
+/** Extensions of the audio files the media converter opens, besides the videos. */
+export const AUDIO_EXTENSIONS = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "opus"];
+
+/** Asks the user for one video or audio file. Resolves to its path, or null if cancelled. */
+export async function pickMediaFile(): Promise<string | null> {
+  const picked = await open({
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Video or audio", extensions: [...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS] }],
+  });
+  return typeof picked === "string" ? picked : null;
+}
+
 /** Asks the user for a folder. Resolves to its path, or null if cancelled. */
 export async function pickFolder(defaultPath?: string): Promise<string | null> {
   const picked = await open({ multiple: false, directory: true, defaultPath });
