@@ -5,7 +5,7 @@ Each group names the phase file that executes it.
 
 ## 1. Screen design (phase-02-screen-designs.md)
 
-- [ ] 1.1 Video splitter screen and mockup, covering every scenario in this change's video-splitter spec; verified by user approval recorded in `.design/screens/video-splitter.md`
+- [x] 1.1 Video splitter screen and mockup, covering every scenario in this change's video-splitter spec; verified by user approval recorded in `.design/screens/video-splitter.md`
 
 ## 2. Video engine (phase-03-video-ffmpeg-sidecar.md)
 

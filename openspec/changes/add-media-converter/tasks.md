@@ -5,7 +5,7 @@ Each group names the phase file that executes it.
 
 ## 1. Screen design (phase-02-screen-designs.md)
 
-- [ ] 1.1 Media converter screen and mockup, covering every scenario in this change's spec; verified by user approval recorded in `.design/screens/media-converter.md`
+- [x] 1.1 Media converter screen and mockup, covering every scenario in this change's spec; verified by user approval recorded in `.design/screens/media-converter.md`
 
 ## 2. Conversion core (phase-05-media-core-conversion.md)
 

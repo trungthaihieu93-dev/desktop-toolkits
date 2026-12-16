@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Phase 2: Screen designs"
-status: pending
+status: completed
 priority: P1
 effort: "2d"
 dependencies: [1]
@@ -62,10 +62,10 @@ the user's approval before any UI is built.
 
 ## Todo
 
-- [ ] Video splitter screen and mockup
-- [ ] Media converter screen and mockup
-- [ ] New colour roles with contrast checked
-- [ ] User approval recorded in each screen file
+- [x] Video splitter screen and mockup
+- [x] Media converter screen and mockup
+- [x] New colour roles with contrast checked
+- [x] User approval recorded in each screen file
 
 ## Verification
 

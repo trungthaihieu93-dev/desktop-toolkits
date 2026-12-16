@@ -71,7 +71,10 @@ drop target, alerts and dialogs.
 
 Video source: MP4 when an MP4 encoder works, otherwise WebM; first available codec in the list;
 "Same as source"; Balanced. Audio-only source, or "Audio only" chosen: MP3, Balanced. Remux is
-never the default. These defaults are a design proposal (see Open questions in the phase report).
+never the default. The user confirmed the MP4-else-WebM default on 2026-12-16.
+
+Remux is offered only to a container other than the source's: remuxing an MKV to MKV would copy
+the file unchanged. The mockup's "Remux to MKV" row for an MKV source is therefore not built.
 
 ## Unavailable options
 
@@ -168,4 +171,4 @@ Shortcuts do not fire while focus is in a text field.
 
 ## Approval
 
-Pending user approval.
+Approved by the user on 2026-12-16.
