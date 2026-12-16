@@ -26,6 +26,8 @@ pub enum ErrorCode {
     InvalidMarkers,
     InvalidSettings,
     InvalidArgument,
+    /// Reading the file took longer than its time limit, as on a stalled network drive.
+    TimedOut,
     Cancelled,
     Internal,
 }
@@ -122,6 +124,10 @@ impl From<MediaError> for AppError {
             MediaError::InvalidSettings(message) => {
                 AppError::new(ErrorCode::InvalidSettings, message)
             }
+            MediaError::TimedOut(path) => {
+                AppError::new(ErrorCode::TimedOut, "Reading the file took too long.")
+                    .with_detail(path.display().to_string())
+            }
             MediaError::Cancelled => AppError::new(ErrorCode::Cancelled, "Cancelled."),
             MediaError::Io { .. } => {
                 AppError::new(ErrorCode::Internal, "A file could not be read or written.")
@@ -202,6 +208,10 @@ mod tests {
             (
                 MediaError::InvalidSettings("x".into()),
                 ErrorCode::InvalidSettings,
+            ),
+            (
+                MediaError::TimedOut(PathBuf::from("a.mkv")),
+                ErrorCode::TimedOut,
             ),
             (MediaError::Cancelled, ErrorCode::Cancelled),
             (

@@ -13,6 +13,7 @@ const ALL_CODES: ErrorCode[] = [
   "invalidMarkers",
   "invalidSettings",
   "invalidArgument",
+  "timedOut",
   "cancelled",
   "internal",
 ];

@@ -8,6 +8,7 @@
 //! The demuxer found here is forced on every later call on the file.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
@@ -153,12 +154,48 @@ pub struct MediaInfo {
     pub cover_art_stream: Option<usize>,
 }
 
-/// Reads the details of a media file.
+/// How long reading a file's details may take. Both passes read only the header and the first
+/// packets, so a local file takes well under a second; a file on a stalled network drive, or one
+/// crafted to make the demuxer search, is given up on.
+pub const PROBE_TIME_LIMIT: Duration = Duration::from_secs(60);
+
+/// Reads the details of a media file, giving up after [`PROBE_TIME_LIMIT`].
 pub async fn probe_media(
     ff: &Ffmpeg,
     path: &Path,
     cancel: &CancellationToken,
 ) -> Result<MediaInfo> {
+    probe_media_within(ff, path, cancel, PROBE_TIME_LIMIT).await
+}
+
+/// [`probe_media`] with its own time limit. When the limit passes, FFmpeg is stopped, and has
+/// exited, before this returns [`MediaError::TimedOut`].
+pub async fn probe_media_within(
+    ff: &Ffmpeg,
+    path: &Path,
+    cancel: &CancellationToken,
+    limit: Duration,
+) -> Result<MediaInfo> {
+    // Cancelling this child token stops the running pass like a cancel from the caller would.
+    let probe_cancel = cancel.child_token();
+    let probe = read_media(ff, path, &probe_cancel);
+    tokio::pin!(probe);
+    tokio::select! {
+        result = &mut probe => result,
+        () = tokio::time::sleep(limit) => {
+            probe_cancel.cancel();
+            match probe.await {
+                Err(MediaError::Cancelled) if !cancel.is_cancelled() => {
+                    Err(MediaError::TimedOut(path.to_path_buf()))
+                }
+                // It finished, or the caller cancelled, just as the time ran out.
+                other => other,
+            }
+        }
+    }
+}
+
+async fn read_media(ff: &Ffmpeg, path: &Path, cancel: &CancellationToken) -> Result<MediaInfo> {
     if !path.is_file() {
         return Err(MediaError::FileNotFound(path.to_path_buf()));
     }

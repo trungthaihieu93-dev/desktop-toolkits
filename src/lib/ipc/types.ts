@@ -19,6 +19,7 @@ export type ErrorCode =
   | "invalidMarkers"
   | "invalidSettings"
   | "invalidArgument"
+  | "timedOut"
   | "cancelled"
   | "internal";
 

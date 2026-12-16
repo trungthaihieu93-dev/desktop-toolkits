@@ -7,12 +7,14 @@
 mod support;
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use media_core::{
-    AudioInput, Availability, CancellationToken, Container, MediaError, SilenceOptions, StillKind,
-    compute_peaks, detect_silence, frame_jpeg, frame_table, probe_encoders, probe_media,
+    AudioInput, Availability, CancellationToken, Container, Ffmpeg, MediaError, SilenceOptions,
+    StillKind, compute_peaks, detect_silence, frame_jpeg, frame_table, probe_encoders, probe_media,
+    probe_media_within,
 };
-use support::{make_media, video_ffmpeg};
+use support::{hanging_engine, make_media, video_ffmpeg};
 
 /// Four seconds of 320x240 video at 25 fps with a keyframe every 10 frames, and a tone.
 const AV_SOURCE: &str = "testsrc2=s=320x240:r=25:d=4[v];sine=f=440:d=4[a]";
@@ -89,6 +91,37 @@ async fn probes_an_audio_only_file() {
     assert_eq!(info.container, Container::Flac);
     assert!(info.video.is_none());
     assert_eq!(info.audio[0].codec, "flac");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_probe_that_never_answers_stops_at_its_time_limit() {
+    // An engine that never answers stands in for a file on a stalled network drive.
+    let dir = tempfile::tempdir().unwrap();
+    let ff = Ffmpeg::new(hanging_engine(dir.path()));
+    let file = dir.path().join("stalled.mkv");
+    std::fs::write(&file, b"x").unwrap();
+
+    let limit = Duration::from_millis(300);
+    let started = Instant::now();
+    let result = tokio::time::timeout(
+        Duration::from_secs(30),
+        probe_media_within(&ff, &file, &CancellationToken::new(), limit),
+    )
+    .await
+    .expect("the time limit ends the probe");
+    assert!(
+        matches!(&result, Err(MediaError::TimedOut(path)) if *path == file),
+        "{result:?}"
+    );
+    assert!(started.elapsed() >= limit);
+
+    // A cancel from the caller is still reported as a cancel.
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    assert!(matches!(
+        probe_media_within(&ff, &file, &cancel, Duration::from_secs(60)).await,
+        Err(MediaError::Cancelled)
+    ));
 }
 
 #[tokio::test]

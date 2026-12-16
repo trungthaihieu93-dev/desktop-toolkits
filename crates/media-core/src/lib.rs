@@ -36,7 +36,10 @@ pub use error::{MediaError, Result};
 pub use ffmpeg::Ffmpeg;
 pub use frames::{FrameTable, frame_table};
 pub use markers::{equal_part_markers, interval_markers};
-pub use media_info::{AudioStream, Container, MediaInfo, VideoStream, probe_media};
+pub use media_info::{
+    AudioStream, Container, MediaInfo, PROBE_TIME_LIMIT, VideoStream, probe_media,
+    probe_media_within,
+};
 pub use peaks::{Peaks, compute_peaks};
 pub use preview::{StillKind, frame_jpeg};
 pub use probe::{AudioInfo, MpegVersion, Tags, probe};

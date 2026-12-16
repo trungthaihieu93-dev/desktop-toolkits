@@ -4,30 +4,13 @@
 // Integration tests may panic on unexpected results; the ban on unwrap and expect is for library code.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::path::{Path, PathBuf};
+mod support;
+
 use std::time::Duration;
 
 use media_core::Ffmpeg;
 use media_core::ffmpeg::kill_running;
-
-/// An "engine" that never exits on its own and never reads its input.
-fn hanging_engine(dir: &Path) -> PathBuf {
-    #[cfg(windows)]
-    {
-        // Rust runs `.cmd` files through cmd.exe; the loop starts no child process.
-        let path = dir.join("engine.cmd");
-        std::fs::write(&path, "@echo off\r\n:loop\r\ngoto loop\r\n").unwrap();
-        path
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let path = dir.join("engine");
-        std::fs::write(&path, "#!/bin/sh\nexec sleep 600\n").unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        path
-    }
-}
+use support::hanging_engine;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn kill_running_ends_a_process_nothing_cancelled() {

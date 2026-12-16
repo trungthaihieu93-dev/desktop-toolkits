@@ -120,7 +120,9 @@ have stopped.
 Long operations (peaks, silence detection, frame tables, still frames, splits, preview copies,
 conversions) are jobs. Work the frontend does not cancel, such as probing a file or checking
 encoders, runs as an internal job, so every FFmpeg process the app starts belongs to a job; only
-the engine check at start-up does not, and it is bounded by its time limit.
+the engine check at start-up does not, and it is bounded by its time limit. Reading a media
+file's details (`probe_media`) is limited to 60 seconds; then FFmpeg is stopped and the command
+fails with `timedOut`.
 
 1. The frontend creates an id (`newJobId`) and calls the command with it.
 2. The command registers the id before its first await. If `cancel_job` arrived first, a

@@ -48,6 +48,9 @@ pub enum MediaError {
     #[error("invalid settings: {0}")]
     InvalidSettings(String),
 
+    #[error("reading the file took longer than the time limit: {0}")]
+    TimedOut(PathBuf),
+
     #[error("cancelled")]
     Cancelled,
 

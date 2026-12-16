@@ -33,6 +33,25 @@ fn engine(variable: &str) -> Option<Ffmpeg> {
     }
 }
 
+/// An "engine" that never exits on its own and never reads its input, written into `dir`.
+pub fn hanging_engine(dir: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        // Rust runs `.cmd` files through cmd.exe; the loop starts no child process.
+        let path = dir.join("engine.cmd");
+        std::fs::write(&path, "@echo off\r\n:loop\r\ngoto loop\r\n").unwrap();
+        path
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("engine");
+        std::fs::write(&path, "#!/bin/sh\nexec sleep 600\n").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+}
+
 /// Runs FFmpeg with `args` to make a test file, failing the test if it fails. Use only encoders
 /// the video sidecar has, so tests pass with it as well as with a development build.
 pub fn make_media(ff: &Ffmpeg, args: &[&str]) {

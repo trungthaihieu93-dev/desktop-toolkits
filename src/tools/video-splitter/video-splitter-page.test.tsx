@@ -383,6 +383,18 @@ describe("Video splitter: opening files", () => {
     expect(alert).toHaveTextContent("“notes.mp4” is not a media file, whatever its name says.");
   });
 
+  it("says when reading a file took too long", async () => {
+    const { user } = setup({
+      probe_media: () => {
+        throw { code: "timedOut", message: "Reading the file took too long.", detail: talk.path };
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Open a video file, or drop one here" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Reading the file took too long");
+    expect(alert).toHaveTextContent("Copy it to this computer, then open it again.");
+  });
+
   it("names the video engine's problem when it is unavailable", async () => {
     const { user } = setup({
       probe_media: () => {

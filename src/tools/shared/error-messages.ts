@@ -74,6 +74,11 @@ const MESSAGES: Record<ErrorCode, ErrorMessage> = {
     title: "Something went wrong",
     description: "The request could not be processed.",
   },
+  timedOut: {
+    title: "Reading the file took too long",
+    description:
+      "The file may be on a slow or disconnected drive. Copy it to this computer, then open it again.",
+  },
   cancelled: { title: "Cancelled", description: "The operation was cancelled." },
   internal: {
     title: "Something went wrong",
