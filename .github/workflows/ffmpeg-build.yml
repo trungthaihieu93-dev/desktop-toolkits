@@ -90,7 +90,8 @@ jobs:
         with:
           msystem: ${{ matrix.msystem }}
           update: true
-          install: make diffutils tar xz gnupg curl
+          # perl: libvpx's configure script.
+          install: make diffutils tar xz gnupg curl perl
           pacboy: toolchain:p pkgconf:p zlib:p cmake:p ninja:p meson:p
 
       - name: Install nasm (Windows x64)
@@ -100,12 +101,18 @@ jobs:
 
       # The libraries are cached between manual runs only. A release always builds them from the
       # verified sources, so a stale or poisoned cache can never reach a published binary.
+      # On Windows the libraries are built by MSYS2's compiler, not the one Git Bash finds.
+      - name: Compiler version (Windows)
+        if: env.VARIANT == 'video' && runner.os == 'Windows'
+        shell: msys2 {0}
+        run: echo "DEPS_COMPILER=$( (cc --version 2>/dev/null || clang --version 2>/dev/null || echo none) | head -1)" >> "$GITHUB_ENV"
+
       - name: Cache key for the video libraries
         if: env.VARIANT == 'video'
         id: deps-key
         shell: bash
         run: |
-          compiler="$( (cc --version 2>/dev/null || clang --version 2>/dev/null || echo none) | head -1)"
+          compiler="${DEPS_COMPILER:-$( (cc --version 2>/dev/null || clang --version 2>/dev/null || echo none) | head -1)}"
           echo "key=ffmpeg-deps-${{ matrix.target }}-${ImageOS:-local}-${ImageVersion:-0}-$(echo "$compiler" | sha256sum | cut -c1-12)-${{ hashFiles('scripts/ffmpeg/ffmpeg-deps.conf', 'scripts/ffmpeg/build-deps.sh') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore the video libraries
