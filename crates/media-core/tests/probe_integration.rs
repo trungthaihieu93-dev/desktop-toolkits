@@ -7,6 +7,7 @@ mod support;
 
 use media_core::{
     AudioInput, CancellationToken, Ffmpeg, MediaError, MpegVersion, compute_peaks, probe,
+    probe_within,
 };
 use support::{ffmpeg, fixture, mp3_frames::Mp3File};
 
@@ -123,4 +124,28 @@ async fn a_cancelled_probe_stops() {
     cancel.cancel();
     let result = probe(&ff, &fixture("long-30s-mono.mp3"), &cancel).await;
     assert!(matches!(result, Err(MediaError::Cancelled)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_mp3_probe_that_never_answers_stops_at_its_time_limit() {
+    // An engine that never answers stands in for a file on a stalled network drive.
+    let dir = tempfile::tempdir().unwrap();
+    let ff = Ffmpeg::new(support::hanging_engine(dir.path()));
+    let file = dir.path().join("stalled.mp3");
+    std::fs::write(&file, b"x").unwrap();
+    let result = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        probe_within(
+            &ff,
+            &file,
+            &CancellationToken::new(),
+            std::time::Duration::from_millis(300),
+        ),
+    )
+    .await
+    .expect("the time limit ends the probe");
+    assert!(
+        matches!(&result, Err(MediaError::TimedOut(path)) if *path == file),
+        "{result:?}"
+    );
 }

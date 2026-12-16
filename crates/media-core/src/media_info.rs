@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::{MediaError, Result};
 use crate::ffmpeg::parse::{DumpStream, FramecrcLine, framecrc_line, input_dump};
-use crate::ffmpeg::{Ffmpeg, StdinMode, run_lines};
+use crate::ffmpeg::{Ffmpeg, StdinMode, run_lines, within_time_limit};
 use crate::probe::{Tags, parse_ffmetadata};
 
 /// The container, as the user knows it.
@@ -176,23 +176,10 @@ pub async fn probe_media_within(
     cancel: &CancellationToken,
     limit: Duration,
 ) -> Result<MediaInfo> {
-    // Cancelling this child token stops the running pass like a cancel from the caller would.
-    let probe_cancel = cancel.child_token();
-    let probe = read_media(ff, path, &probe_cancel);
-    tokio::pin!(probe);
-    tokio::select! {
-        result = &mut probe => result,
-        () = tokio::time::sleep(limit) => {
-            probe_cancel.cancel();
-            match probe.await {
-                Err(MediaError::Cancelled) if !cancel.is_cancelled() => {
-                    Err(MediaError::TimedOut(path.to_path_buf()))
-                }
-                // It finished, or the caller cancelled, just as the time ran out.
-                other => other,
-            }
-        }
-    }
+    within_time_limit(path, cancel, limit, |token| async move {
+        read_media(ff, path, &token).await
+    })
+    .await
 }
 
 async fn read_media(ff: &Ffmpeg, path: &Path, cancel: &CancellationToken) -> Result<MediaInfo> {

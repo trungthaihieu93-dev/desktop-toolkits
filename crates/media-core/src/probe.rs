@@ -8,7 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::{MediaError, Result};
 use crate::ffmpeg::parse::{FramecrcLine, framecrc_line, input_dump, parse_ratio};
-use crate::ffmpeg::{Ffmpeg, StdinMode, run_lines};
+use crate::ffmpeg::{Ffmpeg, StdinMode, run_lines, within_time_limit};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum MpegVersion {
@@ -49,8 +49,29 @@ impl AudioInfo {
     }
 }
 
-/// Reads the details of an MP3 file.
+/// How long reading an MP3's details may take. The probe reads the whole file to count its frames,
+/// so a multi-hour file on a slow network share needs minutes; a stalled read is given up on.
+pub const MP3_PROBE_TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Reads the details of an MP3 file, giving up after [`MP3_PROBE_TIME_LIMIT`].
 pub async fn probe(ff: &Ffmpeg, path: &Path, cancel: &CancellationToken) -> Result<AudioInfo> {
+    probe_within(ff, path, cancel, MP3_PROBE_TIME_LIMIT).await
+}
+
+/// [`probe`] with its own time limit.
+pub async fn probe_within(
+    ff: &Ffmpeg,
+    path: &Path,
+    cancel: &CancellationToken,
+    limit: std::time::Duration,
+) -> Result<AudioInfo> {
+    within_time_limit(path, cancel, limit, |token| async move {
+        read_mp3(ff, path, &token).await
+    })
+    .await
+}
+
+async fn read_mp3(ff: &Ffmpeg, path: &Path, cancel: &CancellationToken) -> Result<AudioInfo> {
     if !path.is_file() {
         return Err(MediaError::FileNotFound(path.to_path_buf()));
     }
