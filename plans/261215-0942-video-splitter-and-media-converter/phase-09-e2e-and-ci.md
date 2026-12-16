@@ -1,7 +1,7 @@
 ---
 phase: 9
 title: "Phase 9: E2E and CI"
-status: pending
+status: completed
 priority: P1
 effort: "4d"
 dependencies: [7, 8]
@@ -90,12 +90,41 @@ Run both tools end to end on the real app on Windows, Linux and macOS:
 
 ## Todo
 
-- [ ] Fixtures generated and committed
-- [ ] E2E specs passing on Windows locally
-- [ ] Linux asset-media fix in CI
-- [ ] Unit and integration CI use the video sidecar
-- [ ] CI green under the gating rules
-- [ ] Scenario map complete; OpenSpec changes archived
+- [x] Fixtures generated and committed
+- [x] E2E specs passing on Windows locally
+- [x] Linux asset-media fix in CI
+- [x] Unit and integration CI use the video sidecar
+- [x] CI green under the gating rules
+- [x] Scenario map complete; OpenSpec tasks ticked (archiving moved to phase 10, after its About credits)
+
+## Implementation notes
+
+- **Fixtures.** E2E needs only three new files, made with the published LGPL video sidecar by
+  `scripts/fixtures/generate-e2e-media-fixtures.sh`: `vp9-opus.webm` (10 s, 320x180, 1 s GOP,
+  246 KB), `audio-first.webm` (audio 0.5 s ahead, so the time-origin check runs where H.264 does
+  not play) and `tagged-cover.flac`. The AV1, AAC, MP3, WAV and Opus inputs the plan listed are
+  generated inside `convert_integration.rs`, so none were committed.
+- **Helpers.** `e2e/helpers/video.ts` reads the preview's media state, records presented frames
+  with `requestVideoFrameCallback`, and fetches Rust's frame table through the app's own
+  `frame_table` command, decoded by `decodeFrameTable`; the specs then use `media-time.ts` and
+  `frame-navigation.ts` directly (the e2e tsconfig maps `@/`). `e2e/helpers/media.ts` probes
+  written files with the bundled video sidecar. `app.ts` gained `openTool`, an `openFile` per tool,
+  `outputsIn` by extension, `option` for radio groups and `convertAndWait`.
+- **Linux asset media.** A deb bundle step did extract the plugin, but `tauri bundle` also patched
+  the test binary's bundle type to "deb". CI now downloads the release the CLI bundles
+  (`gst-plugin-tauri-v0.0.2`, SHA256 pinned, built from tauri-gstreamer-plugin@17eb91d) and sets
+  `GST_PLUGIN_PATH`. The element check uses `vp9dec`: `vpxdec` is not an element name (the vpx
+  plugin provides `vp8dec`/`vp9dec`).
+- **Spikes settled in CI.** `createImageBitmap` of FFmpeg stills runs under the release CSP on all
+  three webviews (fallback spec); frame seeks land on the named frame on macOS too. Windows Server
+  decodes H.264 and AAC, so H.264 playback is now required on Windows; H.264 encoding works there
+  through Media Foundation, HEVC does not (its reason is shown). Linux CI has no VAAPI device, so
+  both OS encoders show "unavailable" with the reason.
+- **macOS unit job.** `encodes_mp4_with_the_operating_systems_h264_encoder` runs and passes on
+  `unit (macos)` and fails there rather than skip when VideoToolbox does not encode.
+- **No app code changed**: E2E found no bug.
+
+Report: [developer-phase-09-e2e-and-ci.md](./reports/developer-phase-09-e2e-and-ci.md).
 
 ## Verification
 
