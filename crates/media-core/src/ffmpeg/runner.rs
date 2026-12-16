@@ -1,5 +1,8 @@
+use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::process::{ExitStatus, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -9,8 +12,9 @@ use tokio_util::sync::CancellationToken;
 use super::Ffmpeg;
 use crate::error::{MediaError, Result};
 
-/// How long a split run gets to finish cleanly after `q` before it is killed.
-const GRACEFUL_STOP: Duration = Duration::from_secs(3);
+/// How long a run with piped stdin gets to finish cleanly after `q` before it is killed. Callers
+/// that wait for cancelled runs to end, such as an app on exit, must wait longer than this.
+pub const GRACEFUL_STOP: Duration = Duration::from_secs(3);
 /// Characters of stderr kept in an error message.
 const STDERR_TAIL: usize = 2_000;
 
@@ -60,7 +64,8 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let (mut child, stdin_pipe, stdout, stderr_task) = spawn(ff, args, stdin)?;
+    // `_live` is declared last so it is dropped first, while the child's handle is still open.
+    let (mut child, stdin_pipe, stdout, stderr_task, _live) = spawn(ff, args, stdin)?;
     let mut reader = BufReader::new(stdout);
     let mut line = String::new();
     let mut stdin_pipe = stdin_pipe;
@@ -94,7 +99,7 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let (mut child, stdin_pipe, mut stdout, stderr_task) = spawn(ff, args, StdinMode::Null)?;
+    let (mut child, stdin_pipe, mut stdout, stderr_task, _live) = spawn(ff, args, StdinMode::Null)?;
     let mut buf = vec![0u8; 64 * 1024];
     loop {
         tokio::select! {
@@ -123,6 +128,7 @@ fn spawn<I, S>(
     Option<ChildStdin>,
     tokio::process::ChildStdout,
     StderrTask,
+    Live,
 )>
 where
     I: IntoIterator<Item = S>,
@@ -143,7 +149,82 @@ where
     let stderr = child.stderr.take().ok_or_else(missing)?;
     let stdin_pipe = child.stdin.take();
     let stderr_task = tokio::spawn(read_all(stderr));
-    Ok((child, stdin_pipe, stdout, stderr_task))
+    let live = Live::register(child.id());
+    Ok((child, stdin_pipe, stdout, stderr_task, live))
+}
+
+/// FFmpeg processes started here that have not been waited for yet, by run number.
+static LIVE: Mutex<BTreeMap<u64, u32>> = Mutex::new(BTreeMap::new());
+static NEXT_RUN: AtomicU64 = AtomicU64::new(0);
+
+fn live() -> MutexGuard<'static, BTreeMap<u64, u32>> {
+    // A panic while holding the lock cannot leave the map inconsistent; keep using it.
+    LIVE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// One running process in [`LIVE`], removed when the run that started it ends.
+pub(crate) struct Live(Option<u64>);
+
+impl Live {
+    fn register(pid: Option<u32>) -> Self {
+        Self(pid.map(|pid| {
+            let run = NEXT_RUN.fetch_add(1, Ordering::Relaxed);
+            live().insert(run, pid);
+            run
+        }))
+    }
+}
+
+impl Drop for Live {
+    fn drop(&mut self) {
+        if let Some(run) = self.0 {
+            live().remove(&run);
+        }
+    }
+}
+
+/// Kills every FFmpeg process this crate started that is still running, and returns how many it
+/// signalled. For an app that is exiting: it cancels its runs first and waits longer than
+/// [`GRACEFUL_STOP`]; whatever is still running then is killed here, because the app's exit does
+/// not run the destructors that would otherwise kill it.
+pub fn kill_running() -> usize {
+    let pids: Vec<u32> = live().values().copied().collect();
+    for &pid in &pids {
+        process::kill(pid);
+    }
+    pids.len()
+}
+
+mod process {
+    /// Kills process `pid`, a child that is tracked until its run ends. On Windows the child's
+    /// handle is open for that whole time, so the id cannot belong to another process. On Unix a
+    /// child reaped an instant before its run ends could in theory have its id reused in that
+    /// instant; this is called only once, at exit.
+    #[cfg(unix)]
+    pub fn kill(pid: u32) {
+        if let Ok(pid) = libc::pid_t::try_from(pid) {
+            // SAFETY: sends a signal to one process id; no memory is involved.
+            unsafe {
+                libc::kill(pid, libc::SIGKILL);
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    pub fn kill(pid: u32) {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, PROCESS_TERMINATE, TerminateProcess,
+        };
+        // SAFETY: plain Win32 calls; the handle is checked and closed before return.
+        unsafe {
+            let handle = OpenProcess(PROCESS_TERMINATE, 0, pid);
+            if !handle.is_null() {
+                TerminateProcess(handle, 1);
+                CloseHandle(handle);
+            }
+        }
+    }
 }
 
 async fn finish(
@@ -214,7 +295,17 @@ fn tail(text: &str, max_chars: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{missing_library, tail};
+    use super::{Live, live, missing_library, tail};
+
+    #[test]
+    fn a_run_is_tracked_until_it_ends() {
+        let run = Live::register(Some(u32::MAX));
+        let id = run.0.unwrap();
+        assert_eq!(live().get(&id), Some(&u32::MAX));
+        drop(run);
+        assert!(!live().contains_key(&id));
+        assert!(Live::register(None).0.is_none(), "no id, nothing to track");
+    }
 
     #[test]
     fn names_a_missing_system_library() {

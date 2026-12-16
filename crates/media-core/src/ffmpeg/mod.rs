@@ -12,6 +12,7 @@ use tokio_util::sync::CancellationToken;
 use crate::error::{MediaError, Result};
 
 pub(crate) use progress::ProgressClock;
+pub use runner::{GRACEFUL_STOP, kill_running};
 pub(crate) use runner::{StdinMode, run_bytes, run_lines};
 
 /// An FFmpeg executable. The caller decides where it lives; this crate never searches for one.
