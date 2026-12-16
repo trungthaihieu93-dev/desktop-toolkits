@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "Phase 7: Video splitter UI"
-status: pending
+status: completed
 priority: P1
 effort: "5d"
 dependencies: [2, 6]
@@ -114,14 +114,85 @@ Build the video splitter page from the approved design. It needs:
    `mp3-splitter-page.test.tsx`: open, fallback, modes, both cut modes, conflicts, progress, cancel,
    completion, errors, and keyboard-only use.
 
+## Spike results (2026-12-16, Windows 11)
+
+The app cannot run the video tools locally yet: `dtk-ffmpeg-video` is not published (phase 3),
+and the development FFmpeg is GPL, so it must not go into `src-tauri/binaries`. The spikes
+therefore ran in headless Microsoft Edge 159 (the Chromium of WebView2 158 on this machine) against
+small Node harnesses kept outside the repository.
+
+1. **Multi-GB seek through the asset protocol.** A 4.63 GB, 210 s, 1280 × 720 H.264 + AAC MP4
+   (176 Mbit/s noise, 2 s GOP, `moov` at the end; made with the development FFmpeg) was served by a
+   loopback server that answers exactly like Tauri 2.13.1's `protocol/asset.rs`: one range per
+   request, `206`, at most 1,000 × 1,024 bytes per answer, the whole file without `Range`.
+   - `loadeddata` after 241 ms; no request without `Range` (0 whole-file reads).
+   - Ten seeks across the file (2 % to 99 %): `seeked` after 166 to 1,539 ms, the frame callback
+     2 to 5 ms later, its `mediaTime` equal to the requested time. Each seek read 6 to 48 MB
+     (the bytes from the keyframe), 1 MB per request.
+   - Result: within the 2 s limit, so no size-based fallback. Seek time grows with the bytes per
+     GOP, and this file is an extreme 22 MB/s; ordinary 5 to 20 Mbit/s files read about a tenth
+     as much. Not covered: WebView2's in-process `WebResourceRequested` path (a few ms more per
+     1 MB request) and macOS. Phase 9's E2E run and the manual check confirm those.
+2. **wavesurfer 8.1.2 with a media element that never loads** (`<video>` on random bytes:
+   `error`, code 4, `readyState` 0), created with peaks and a duration:
+   - `decode`, `redraw` and `ready` fire; the waveform draws; `zoom` works; `getDuration()` is the
+     given duration; the element keeps its `src`.
+   - `setTime(12.5)` keeps the time as pending: `getCurrentTime()` returns 12.5 and `timeupdate`
+     fires with 12.5, while the element's `currentTime` stays 0. `play()` rejects with
+     `NotSupportedError`.
+   - Result: the playhead and markers work without loaded media, as long as the app reads time
+     from the adapter, never from the element. Playback needs the audio-only clock (an `<audio>`
+     on the same file) or the preview copy, so Play is disabled when neither plays.
+3. **`createImageBitmap(Blob)` under the release CSP.** With the release policy as an HTTP header
+   (plus `'self'` in `connect-src` for reporting, and the style nonce), a JPEG `Blob` decoded with
+   `createImageBitmap` and drawn on a canvas raised no `securitypolicyviolation`; wavesurfer's
+   nonce-stamped style raised none either. **Pending:** the same check inside an E2E build
+   (`window.cspViolations`) belongs to phase 9.
+
+## Implementation notes
+
+- **Shared components** moved with `git mv` into `src/tools/shared/` with `split-types.ts`.
+  The MP3 splitter changed only its imports and the mock path in its page test. The shared
+  components gained options whose defaults keep the MP3 behaviour: tab order and labels
+  (`ModePanel`), a Shift column, F2 start editing and ↑/↓ selection (`SegmentList`), a
+  heading-less two-column layout, the token list and the source-name clash (`OutputSettings`),
+  the progress wording and failure messages (`split-dialogs`), and per-tool overrides in
+  `messageFor`.
+- **Adapter.** Takes a URL (it creates the `<audio>`) or a media element whose source it keeps;
+  reports the span in view on `scroll`, `zoom` and `redraw`, and playhead drags; `setMedia` moves
+  the clock to another element.
+- **One time conversion.** Everything on screen is cut time. `media-time.ts` converts with an
+  origin measured once per playable source (seek to 0, `requestVideoFrameCallback` `mediaTime`
+  minus the frame table's first time); without the callback the origin is 0. Peaks are laid out
+  on the media timeline from their `startSecs`. Stepping seeks to the middle of the frame and
+  then reads the frame actually presented.
+- **Timeline.** Ruler, keyframe lane (ticks, or the density band below 3 px), thumbnail strip
+  (slots on a 65 px grid of the whole timeline, two requests at a time, cancelled when out of
+  view, 400 decoded thumbnails kept per file), the waveform, and a canvas of lines (dotted
+  ghosts over every lane; markers and the playhead over the upper lanes). Numbered handles under
+  the lanes are one tab stop: ← → move the marker by a frame, Shift to a keyframe, ↑ ↓ move between
+  handles, drag moves, click selects.
+- **Preview.** Playability from `loadeddata` with `videoWidth > 0` within 10 s. Fallback stills
+  (keyframe while dragging, exact frame after) with sequence numbers and cancellation; audio-only
+  clock from the per-OS codec allowlist, dropping to "No preview" if the `<audio>` fails; the
+  preview copy replaces the source of the `<video>` and is discarded when the file closes or the
+  tool unmounts. Cuts always send the original path.
+- **Plans.** Rows, ghosts and shifts are computed from the frame table on screen (the keyframe at
+  or before each marker, as Rust does); names, the container, the encoder and "needs a choice"
+  come from `build_video_split_plan`, which receives frame indices only. A precise cut of H.264 or
+  HEVC first runs `encoder_support`.
+- **Cancel while building the timeline** closes the file, since markers and steps need the table.
+- **Not built:** file sizes in "3 files written" (`SplitResult` carries no sizes), and the
+  marker-replacement dialog keeps the MP3 wording. No Rust or `src-tauri` change was needed.
+
 ## Todo
 
-- [ ] Spikes written up (seek, unloaded media clock, image bitmap CSP)
-- [ ] Shared components moved, MP3 tests green
-- [ ] Adapter accepts a video element
-- [ ] Reducer with tests
-- [ ] Overlays, playability and fallback
-- [ ] Page with tests matching every spec scenario
+- [x] Spikes written up (seek, unloaded media clock, image bitmap CSP)
+- [x] Shared components moved, MP3 tests green
+- [x] Adapter accepts a video element
+- [x] Reducer with tests
+- [x] Overlays, playability and fallback
+- [x] Page with tests matching every spec scenario
 
 ## Verification
 
