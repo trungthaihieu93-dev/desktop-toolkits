@@ -1,7 +1,7 @@
 ---
 title: "Video splitter and media converter"
 description: "Add a video splitter and a media converter to Desktop Toolkits, backed by a second, LGPL video FFmpeg sidecar."
-status: in-progress
+status: completed
 priority: P1
 effort: "35d"
 branch: video-tools
@@ -109,13 +109,13 @@ smart cut, live-transcoded playback, and release signing (first plan, phase 9).
 
 ## Success Criteria
 
-- [ ] Both tools appear under Multimedia and work on Windows, macOS and Linux.
-- [ ] A lossless split produces playable segments that start on the snapped keyframes; a precise split starts each segment within one frame of its marker.
-- [ ] Each converter mode produces a file whose container, codecs and duration (within tolerance) are verified by probing; remux is offered only when the codecs fit.
-- [ ] Unavailable encoders are explained in the UI, never silently hidden.
-- [ ] No run overwrites a source, replaces a file without confirmation, or leaves a partial file behind.
-- [ ] The video sidecar is built for six targets with no GPL or nonfree parts, smoke-tested, checksummed, with licence notices shipped and its size recorded.
-- [ ] OpenSpec scenarios map to passing tests; CI is green under the gating rules.
+- [x] Both tools appear under Multimedia and work on Windows, macOS and Linux.
+- [x] A lossless split produces playable segments that start on the snapped keyframes; a precise split starts each segment within one frame of its marker.
+- [x] Each converter mode produces a file whose container, codecs and duration (within tolerance) are verified by probing; remux is offered only when the codecs fit.
+- [x] Unavailable encoders are explained in the UI, never silently hidden.
+- [x] No run overwrites a source, replaces a file without confirmation, or leaves a partial file behind.
+- [x] The video sidecar is built for six targets with no GPL or nonfree parts, smoke-tested, checksummed, with licence notices shipped and its size recorded.
+- [x] OpenSpec scenarios map to passing tests; CI is green under the gating rules.
 
 ## Red Team Review
 
@@ -192,3 +192,30 @@ smart cut, live-transcoded playback, and release signing (first plan, phase 9).
 - Phase 1: scenarios for TS input, thumbnails, the converter's source guard and engine reasons; security principle amendments.
 - Phase 3: MPEG-2 and MP2 decoders, TS and AVI muxers, container round-trip smoke test.
 - Phases 4 to 10: red-team fixes as listed above.
+
+## Code Review — 2026-12-16
+
+An independent review of the whole branch, after phase 10, found one high finding, three medium and
+seven low. It found no path that overwrites or deletes a user's file without confirmation.
+
+- **High.** Precise cuts dropped the frame on each marker: the input seek's slack pushed it before
+  the output's start. Fixed in `8b8ffb2`. The precise-cut test now checks exact frame counts per
+  part, which the old cut fails.
+- **Medium.** All three fixed, with tests (`plans/.../reports/developer-review-fixes.md`):
+  - **Output-folder scope:** picking an output folder through the JavaScript dialog widened the
+    asset scope to the whole folder. Folders are now picked in Rust.
+  - **Probe limits:** `probe_media` had no time limit. Probes now give up after 60 s (video) or
+    10 min (MP3, `b2fa79c`).
+  - **Failed opens:** a failed open left the open video's frame table stuck.
+- **Low, fixed:**
+  - cancelling no longer waits 3 s for nothing (`-nostdin` with piped stdin);
+  - deleting a preview copy no longer blocks the main thread;
+  - stale temporary files are swept only after 10 minutes without writes, for shared folders;
+  - a remux now lists cover art it leaves out.
+- **Low, accepted:**
+  - a rename race on file systems without hard links (existing MP3 logic);
+  - an encoder probe overlapping a job (harmless);
+  - a preview-folder race between two instances starting at once (only the copy fails).
+
+Final CI run 49756409972, on `b2fa79c`, was green on every job: lint, unit on five platforms and
+E2E on three. Both OpenSpec changes are archived.
