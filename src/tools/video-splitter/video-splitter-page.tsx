@@ -27,7 +27,7 @@ import {
   mediaUrl,
   newJobId,
   onFileDrop,
-  pickFolder,
+  pickOutputFolder,
   pickVideoFile,
   probeMedia,
   revealInFolder,
@@ -1061,7 +1061,7 @@ export function VideoSplitterPage() {
                   segmentCount={rows.length}
                   blocker={blocker}
                   onChooseFolder={() =>
-                    void pickFolder(state.folder ?? undefined).then(
+                    void pickOutputFolder(state.folder ?? undefined).then(
                       (folder) => folder && dispatch({ type: "folderChosen", path: folder }),
                     )
                   }

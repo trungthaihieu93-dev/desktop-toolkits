@@ -22,8 +22,8 @@ import {
   executeConversion,
   newJobId,
   onFileDrop,
-  pickFolder,
   pickMediaFile,
+  pickOutputFolder,
   planConversion,
   probeMedia,
   revealInFolder,
@@ -565,7 +565,7 @@ export function MediaConverterPage() {
                   <Button
                     variant="outline"
                     onClick={() =>
-                      void pickFolder(state.folder ?? undefined).then(
+                      void pickOutputFolder(state.folder ?? undefined).then(
                         (folder) => folder && dispatch({ type: "folderChosen", path: folder }),
                       )
                     }

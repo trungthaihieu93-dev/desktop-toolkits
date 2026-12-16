@@ -68,12 +68,18 @@ export async function openTool(tool: ToolId): Promise<void> {
   await $(`aria/${OPEN_LABEL[tool]}`).waitForDisplayed({ timeout: 20_000 });
 }
 
-/** Makes the next file or folder dialogs return `results`, in order. */
+/** Makes the next file dialogs return `results`, in order. */
 export async function nextDialogsReturn(...results: (string | null)[]): Promise<void> {
   const dialog = await browser.tauri.mock("plugin:dialog|open");
   for (const result of results) {
     await dialog.mockReturnValueOnce(result);
   }
+}
+
+/** Makes the next output folder dialog, the app's own command, return `folder`. */
+export async function nextFolderDialogReturns(folder: string | null): Promise<void> {
+  const dialog = await browser.tauri.mock("pick_output_folder");
+  await dialog.mockReturnValueOnce(folder);
 }
 
 /** Opens `file` in `tool` through the (mocked) open dialog and waits for its details. */

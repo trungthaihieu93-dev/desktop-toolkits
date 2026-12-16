@@ -1086,6 +1086,19 @@ describe("Video splitter: output and split", () => {
     });
   });
 
+  it("writes to a folder chosen in the app's own folder dialog, starting from the current one", async () => {
+    const { calls, user } = setup({ pick_output_folder: () => "E:\\Clips" });
+    await open(user);
+    await addMarkerAt(user, 300);
+    await user.click(screen.getByRole("button", { name: "Change…" }));
+    await waitFor(() => expect(planRequests(calls).at(-1)?.outputDir).toBe("E:\\Clips"));
+    expect(calls.find((c) => c.cmd === "pick_output_folder")?.args).toEqual({
+      defaultPath: "D:\\Videos\\Talks",
+    });
+    // The plugin's dialog, which would let the webview read a chosen folder, opened only the file.
+    expect(calls.filter((c) => c.cmd === "plugin:dialog|open")).toHaveLength(1);
+  });
+
   it("says the folder is not writable and blocks the split", async () => {
     const { user } = setup({
       build_video_split_plan: () => {

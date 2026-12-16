@@ -43,9 +43,12 @@ How Desktop Toolkits is put together. The rules behind these choices are in
   (`missingLibrary`), and the shell says to install it rather than to reinstall the app.
 - A tool declares the engine it needs in the registry (`engine: "audio" | "video" | null`). The
   shell blocks only tools whose engine is checking or unavailable, with the reason.
-- The frontend never spawns processes or touches the file system. File and folder choices come
-  from the dialog plugin; reveal-in-folder and opening the FFmpeg source link use the opener
-  plugin, limited by `src-tauri/capabilities/default.json`.
+- The frontend never spawns processes or touches the file system. Files to open are chosen in
+  the dialog plugin, which lets the webview play that one file. Output folders are chosen through
+  the app's own `pick_output_folder` command, which uses the plugin's Rust API and leaves the
+  asset protocol's scope alone; the plugin's folder picker would let the webview read the whole
+  folder. Reveal-in-folder and opening the FFmpeg source link use the opener plugin, limited by
+  `src-tauri/capabilities/default.json`.
 
 ## Commands
 
@@ -55,6 +58,7 @@ How Desktop Toolkits is put together. The rules behind these choices are in
 | `cancel_job`             | Cancel a job by id, even before it starts                                     |
 | `probe_audio`            | Details of an MP3; also allows the webview to play that one file              |
 | `probe_media`            | Details of any media file, for both video tools; also allows playback         |
+| `pick_output_folder`     | Ask for an output folder; returns its path without widening any scope         |
 | `compute_peaks`          | Waveform peaks (job) of an MP3, or of an audio stream of probed media         |
 | `detect_silence`         | Silent spans and suggested markers (job), for an MP3 or probed media          |
 | `generate_markers`       | Interval or equal-part markers, in seconds                                    |

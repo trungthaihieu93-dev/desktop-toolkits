@@ -17,6 +17,7 @@ import {
   frameTable,
   generateMarkers,
   newJobId,
+  pickOutputFolder,
   planConversion,
   probeMedia,
   toAppError,
@@ -120,6 +121,7 @@ describe("IPC wrappers", () => {
       plan_conversion: () => ({}),
       build_video_split_plan: () => ({}),
       discard_preview_copy: () => null,
+      pick_output_folder: () => "/out",
     });
     await probeMedia("/v.mkv");
     await computePeaks("peaks-2", "/v.mkv", 1_000, 1);
@@ -143,6 +145,8 @@ describe("IPC wrappers", () => {
     };
     await buildVideoSplitPlan(videoPlan);
     await discardPreviewCopy("preview-1");
+    expect(await pickOutputFolder("/music")).toBe("/out");
+    await pickOutputFolder();
 
     expect(calls.map((c) => [c.cmd, c.args])).toEqual([
       ["probe_media", { path: "/v.mkv" }],
@@ -161,6 +165,8 @@ describe("IPC wrappers", () => {
       ["plan_conversion", { request: conversion }],
       ["build_video_split_plan", { request: videoPlan }],
       ["discard_preview_copy", { id: "preview-1" }],
+      ["pick_output_folder", { defaultPath: "/music" }],
+      ["pick_output_folder", { defaultPath: null }],
     ]);
   });
 

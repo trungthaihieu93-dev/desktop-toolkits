@@ -100,7 +100,8 @@ commit SHAs, with the release tag in a comment.
 
 The specs in `e2e/specs/` drive the real app with the real bundled FFmpeg, through the WebDriver
 server that `tauri-plugin-wdio-webdriver` embeds in the app. Native file and folder dialogs
-cannot be driven, so the specs mock `plugin:dialog|open`; everything after the dialog is real.
+cannot be driven, so the specs mock `plugin:dialog|open` (files) and the app's own
+`pick_output_folder` command (output folders); everything after the dialog is real.
 Inputs are copied from `crates/media-core/tests/fixtures/` into a fresh temporary folder per test,
 and outputs are checked from Node. The two-hour input is built by the spec, never committed.
 

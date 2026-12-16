@@ -51,6 +51,7 @@ pub fn run() {
             commands::engine_status,
             commands::cancel_job,
             commands::probe_media,
+            commands::pick_output_folder,
             commands::mp3_splitter::probe_audio,
             commands::mp3_splitter::compute_peaks,
             commands::mp3_splitter::detect_silence,

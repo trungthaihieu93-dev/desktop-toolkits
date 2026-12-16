@@ -410,6 +410,23 @@ async function tabTo(user: ReturnType<typeof userEvent.setup>, role: "button", n
 }
 
 describe("MP3 splitter: opening, playback and progress", () => {
+  it("writes to a folder chosen in the app's own folder dialog, starting from the current one", async () => {
+    const { calls, user } = setup({ pick_output_folder: () => "D:\\Archive" });
+    await openConcert(user);
+    await addMarkerAt(user, 300);
+    await user.click(screen.getByRole("button", { name: "Change…" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.cmd === "build_split_plan").at(-1)?.args.request).toMatchObject({
+        outputDir: "D:\\Archive",
+      }),
+    );
+    expect(calls.find((c) => c.cmd === "pick_output_folder")?.args).toEqual({
+      defaultPath: "C:\\Music\\Live",
+    });
+    // The plugin's dialog, which would let the webview read a chosen folder, opened only the file.
+    expect(calls.filter((c) => c.cmd === "plugin:dialog|open")).toHaveLength(1);
+  });
+
   it("opens a single dropped file into an empty window", async () => {
     const { calls } = setup();
     await waitFor(() => expect(drops.handler).not.toBeNull());

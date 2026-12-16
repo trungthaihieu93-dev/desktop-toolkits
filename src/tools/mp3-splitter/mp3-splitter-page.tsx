@@ -21,8 +21,8 @@ import {
   generateMarkers,
   newJobId,
   onFileDrop,
-  pickFolder,
   pickMp3File,
+  pickOutputFolder,
   probeAudio,
   revealInFolder,
   toAppError,
@@ -539,7 +539,7 @@ export function Mp3SplitterPage() {
                   segmentCount={rows.length}
                   blocker={blocker}
                   onChooseFolder={() =>
-                    void pickFolder(state.folder ?? undefined).then(
+                    void pickOutputFolder(state.folder ?? undefined).then(
                       (path) => path && dispatch({ type: "folderChosen", path }),
                     )
                   }

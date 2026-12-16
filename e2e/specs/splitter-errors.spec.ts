@@ -4,6 +4,7 @@ import { $, browser, expect } from "@wdio/globals";
 import {
   clickWaveformAt,
   nextDialogsReturn,
+  nextFolderDialogReturns,
   openFile,
   openSplitter,
   outputsIn,
@@ -71,7 +72,7 @@ describe("MP3 splitter: errors and conflicts", () => {
     await openSplitter();
     await openFile(file);
     await addMarkerAtLeft();
-    await nextDialogsReturn(path.join(dir, "no-such-folder"));
+    await nextFolderDialogReturns(path.join(dir, "no-such-folder"));
     await $("button=Change…").click();
 
     const message = await withText("The output folder does not exist.");

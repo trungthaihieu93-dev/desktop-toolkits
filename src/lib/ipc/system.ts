@@ -1,4 +1,5 @@
-// System services from Tauri: file dialogs, dropped files, playback URLs, revealing files,
+// System services from Tauri: file dialogs (output folders are picked through Rust, see
+// `pickOutputFolder`), dropped files, playback URLs, revealing files,
 // opening links, app version.
 import { getVersion } from "@tauri-apps/api/app";
 import { convertFileSrc } from "@tauri-apps/api/core";
@@ -58,12 +59,6 @@ export async function pickMediaFile(): Promise<string | null> {
     directory: false,
     filters: [{ name: "Video or audio", extensions: [...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS] }],
   });
-  return typeof picked === "string" ? picked : null;
-}
-
-/** Asks the user for a folder. Resolves to its path, or null if cancelled. */
-export async function pickFolder(defaultPath?: string): Promise<string | null> {
-  const picked = await open({ multiple: false, directory: true, defaultPath });
   return typeof picked === "string" ? picked : null;
 }
 

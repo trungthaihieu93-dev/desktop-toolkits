@@ -58,6 +58,11 @@ export const probeAudio = (path: string) => invoke<AudioInfo>("probe_audio", { p
 /** Details of any media file, for the video tools; also allows the webview to play it. */
 export const probeMedia = (path: string) => invoke<MediaInfo>("probe_media", { path });
 
+/** Asks the user for the folder to write outputs to. Resolves to its path, or null if cancelled.
+ *  Unlike the dialog plugin's folder picker, choosing a folder does not let the webview read it. */
+export const pickOutputFolder = (defaultPath?: string) =>
+  invoke<string | null>("pick_output_folder", { defaultPath: defaultPath ?? null });
+
 /** Peaks of an MP3, or with `audioStream` (a position in `MediaInfo.audio`) of a probed file's
  *  audio stream. */
 export const computePeaks = (

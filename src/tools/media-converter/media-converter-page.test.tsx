@@ -650,9 +650,8 @@ describe("Media converter: output name", () => {
   });
 
   it("writes to a folder the user chooses, and says when it is not writable", async () => {
-    const { user } = setup({
-      "plugin:dialog|open": (args) =>
-        (args.options as { directory?: boolean })?.directory ? "D:\\Archive" : clip.path,
+    const { calls, user } = setup({
+      pick_output_folder: () => "D:\\Archive",
       plan_conversion: (args) => {
         const request = args.request as ConversionPlanRequest;
         if (request.outputDir === "D:\\Archive") {
@@ -668,6 +667,12 @@ describe("Media converter: output name", () => {
     );
     expect(screen.getByRole("textbox", { name: "Output folder" })).toHaveValue("D:\\Archive");
     expect(convertButton()).toBeDisabled();
+    // The folder comes from Rust's dialog, which does not let the webview read it; the plugin's
+    // dialog opened only the file.
+    expect(calls.find((c) => c.cmd === "pick_output_folder")?.args).toEqual({
+      defaultPath: "D:\\Videos",
+    });
+    expect(calls.filter((c) => c.cmd === "plugin:dialog|open")).toHaveLength(1);
   });
 });
 

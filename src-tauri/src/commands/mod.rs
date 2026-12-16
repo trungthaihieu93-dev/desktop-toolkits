@@ -56,6 +56,63 @@ pub async fn probe_media(
     Ok(info)
 }
 
+/// Asks the user for the folder to write outputs to. Resolves to its path, or `None` if the user
+/// cancelled. Unlike the dialog plugin's `open` command, which allows the asset protocol to read
+/// a chosen folder and everything in it, this leaves every scope as it is: choosing where files
+/// go must not let the webview read that folder.
+#[tauri::command]
+pub async fn pick_output_folder(
+    window: tauri::Window,
+    default_path: Option<String>,
+) -> Result<Option<String>, AppError> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let mut dialog = window.dialog().file();
+    // The plugin's own dialogs set a parent on these systems only.
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        dialog = dialog.set_parent(&window);
+    }
+    if let Some(dir) = default_path.as_deref().and_then(start_folder) {
+        dialog = dialog.set_directory(dir);
+    }
+    let (answer, answered) = tokio::sync::oneshot::channel();
+    dialog.pick_folder(move |folder| {
+        let _ = answer.send(folder);
+    });
+    let folder = answered.await.map_err(|_| {
+        AppError::new(
+            ErrorCode::Internal,
+            "The folder dialog closed without an answer.",
+        )
+    })?;
+    chosen_folder(folder)
+}
+
+/// Where the folder dialog starts: `path` if it is an existing absolute folder, with its
+/// separators made native (Windows dialogs reject forward slashes).
+fn start_folder(path: &str) -> Option<PathBuf> {
+    let path: PathBuf = Path::new(path).components().collect();
+    (path.is_absolute() && path.is_dir()).then_some(path)
+}
+
+/// The folder dialog's answer as a path for the webview, `None` when the user cancelled.
+fn chosen_folder(
+    folder: Option<tauri_plugin_dialog::FilePath>,
+) -> Result<Option<String>, AppError> {
+    let Some(folder) = folder else {
+        return Ok(None);
+    };
+    let path = folder.into_path().map_err(|e| {
+        AppError::invalid_argument("the chosen folder is not a local path")
+            .with_detail(e.to_string())
+    })?;
+    path.into_os_string()
+        .into_string()
+        .map(Some)
+        .map_err(|_| AppError::invalid_argument("the chosen folder's path is not valid Unicode"))
+}
+
 /// Lets the webview load `path` through the asset protocol.
 pub(crate) fn allow_playback(app: &AppHandle, path: &Path) -> Result<(), AppError> {
     app.asset_protocol_scope().allow_file(path).map_err(|e| {
@@ -238,6 +295,39 @@ mod tests {
         assert_eq!(refused.status, SplitResultStatus::Conflicts);
         assert_eq!(refused.conflicts, vec!["a.mp4", "b.mp4"]);
         assert!(refused.written.is_empty());
+    }
+
+    #[test]
+    fn the_folder_dialog_answers_with_a_path_or_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(chosen_folder(None).unwrap(), None);
+        let picked = chosen_folder(Some(dir.path().to_path_buf().into())).unwrap();
+        assert_eq!(picked.map(PathBuf::from).as_deref(), Some(dir.path()));
+    }
+
+    #[test]
+    fn the_folder_dialog_starts_only_in_an_existing_absolute_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.mp4");
+        std::fs::write(&file, b"x").unwrap();
+        assert_eq!(
+            start_folder(dir.path().to_str().unwrap()).as_deref(),
+            Some(dir.path())
+        );
+        assert_eq!(start_folder(file.to_str().unwrap()), None);
+        assert_eq!(
+            start_folder(dir.path().join("gone").to_str().unwrap()),
+            None
+        );
+        assert_eq!(start_folder("relative"), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_folder_dialog_gets_native_separators() {
+        let dir = tempfile::tempdir().unwrap();
+        let forward = dir.path().to_str().unwrap().replace('\\', "/");
+        assert_eq!(start_folder(&forward).as_deref(), Some(dir.path()));
     }
 
     #[tokio::test]
