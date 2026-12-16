@@ -385,6 +385,7 @@ mod tests {
             other_stream_count: 0,
             tags: Tags::default(),
             has_cover_art: false,
+            cover_art_stream: None,
         }
     }
 

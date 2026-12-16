@@ -9,7 +9,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{MediaError, Result};
@@ -20,7 +20,7 @@ use crate::media_info::VideoStream;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Video codecs the converter and the precise cut write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum VideoCodec {
     H264,

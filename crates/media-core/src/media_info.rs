@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{MediaError, Result};
@@ -18,7 +18,7 @@ use crate::ffmpeg::{Ffmpeg, StdinMode, run_lines};
 use crate::probe::{Tags, parse_ffmetadata};
 
 /// The container, as the user knows it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Container {
     Mp4,
@@ -149,6 +149,8 @@ pub struct MediaInfo {
     pub other_stream_count: usize,
     pub tags: Tags,
     pub has_cover_art: bool,
+    /// The cover art's stream, kept when converting to an audio format that holds pictures.
+    pub cover_art_stream: Option<usize>,
 }
 
 /// Reads the details of a media file.
@@ -305,13 +307,13 @@ fn build_info(
     let mut video = None;
     let mut audio = Vec::new();
     let mut other_stream_count = 0;
-    let mut has_cover_art = false;
+    let mut cover_art_stream = None;
     for (index, stream) in streams.iter().enumerate() {
         match stream.media_type.as_str() {
             "video" => {
                 let description = described(index, &stream.codec);
                 if description.is_some_and(DumpStream::is_attached_picture) {
-                    has_cover_art = true;
+                    cover_art_stream.get_or_insert(index);
                     continue;
                 }
                 if video.is_some() {
@@ -360,7 +362,8 @@ fn build_info(
         audio,
         other_stream_count,
         tags,
-        has_cover_art,
+        has_cover_art: cover_art_stream.is_some(),
+        cover_art_stream,
     })
 }
 

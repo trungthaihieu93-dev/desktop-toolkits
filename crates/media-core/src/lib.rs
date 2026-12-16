@@ -4,6 +4,7 @@
 //! This crate has no Tauri dependency, so everything here is testable without the app.
 
 mod audio_input;
+pub mod convert;
 pub mod encoders;
 pub mod encoding;
 pub mod error;
@@ -23,6 +24,10 @@ pub mod video_split_exec;
 pub mod video_split_plan;
 
 pub use audio_input::AudioInput;
+pub use convert::{
+    AudioFormat, ConversionPlan, ConversionRequest, RemuxOption, Resolution, Target, VideoFormat,
+    create_preview_copy, execute_conversion, plan_conversion, remux_options,
+};
 pub use encoders::{
     Availability, EncoderSupport, Framework, OsEncoder, VideoCodec, encoder_fits, probe_encoders,
 };
