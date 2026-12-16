@@ -1,7 +1,7 @@
 ---
 phase: 10
 title: "Phase 10: Notices, docs and release hand-off"
-status: pending
+status: in-progress
 priority: P2
 effort: "1.5d"
 dependencies: [3, 9]
@@ -85,9 +85,9 @@ media rules. Hand the Linux packaging requirements to the first plan's phase 9, 
 
 ## Todo
 
-- [ ] Licence texts in the existing folder; About lists both sidecars with their own source links
-- [ ] Packaging requirements written into the first plan's phase 9
-- [ ] Docs, including the dependency security policy
+- [x] Licence texts in the existing folder; About lists both sidecars with their own source links
+- [x] Packaging requirements written into the first plan's phase 9
+- [x] Docs, including the dependency security policy
 - [ ] Sizes recorded
 
 ## Verification
@@ -106,3 +106,19 @@ media rules. Hand the Linux packaging requirements to the first plan's phase 9, 
 - **The first plan's phase 9 cannot keep libva out of the AppImage.** That phase owns the response:
   remove libva from the AppDir before the image is packed, or mark the AppImage's video tools as
   needing the system libva and tell the user.
+
+## Implementation notes (2026-12-16)
+
+- **Licence texts** for libvpx (with patents), SVT-AV1 (with the AOM patent licence), dav1d, Opus
+  and LAME (LGPL 2.0) come from the `ffmpeg-video-9.1-2` release and live in
+  `src-tauri/resources/licenses/`. The About dialog embeds them, as it already did the LGPL 2.1
+  text.
+- **Source links:** each engine links to its GitHub release page, which holds the exact sources.
+  The opener capability now allows only `https://github.com/<repo>/releases/tag/*`; the
+  `ffmpeg.org` entry was dropped because nothing opens it any more.
+- **Docs:** `docs/development.md` covers both sidecars, release and upgrade steps, the video
+  fixtures, and the security policy (14 days from a fix in FFmpeg or a library to a new sidecar
+  revision and app release). `docs/architecture.md` gained "Video splitting and conversion". The
+  README lists the three tools. The Linux `GST_PLUGIN_PATH` step for local E2E is phase 9's,
+  in the E2E section.
+- **Remaining:** installer sizes before and after, measured once phase 9's E2E builds finish.

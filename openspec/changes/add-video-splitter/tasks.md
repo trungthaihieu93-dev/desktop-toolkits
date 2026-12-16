@@ -25,7 +25,7 @@ Each group names the phase file that executes it.
 ## 4. Engines and commands (phase-06-engines-and-commands.md)
 
 - [x] 4.1 Engine status per engine, with a reason for a missing system library; verify with Rust tests using stub engines that are missing, exit with 127, or hang
-- [ ] 4.2 Shell gating per engine and the About credits; verify with `src/app/app-shell.test.tsx` and the About dialog test
+- [x] 4.2 Shell gating per engine and the About credits; verify with `src/app/app-shell.test.tsx` and the About dialog test
 - [x] 4.3 Video splitter commands, frame table cached in the backend, bounded still frames; verify with command tests
 - [x] 4.4 Preview copies with opaque ids and per-instance folders; verify with command tests
 
