@@ -1,7 +1,7 @@
 ---
 phase: 10
 title: "Phase 10: Notices, docs and release hand-off"
-status: in-progress
+status: completed
 priority: P2
 effort: "1.5d"
 dependencies: [3, 9]
@@ -88,7 +88,7 @@ media rules. Hand the Linux packaging requirements to the first plan's phase 9, 
 - [x] Licence texts in the existing folder; About lists both sidecars with their own source links
 - [x] Packaging requirements written into the first plan's phase 9
 - [x] Docs, including the dependency security policy
-- [ ] Sizes recorded
+- [x] Sizes recorded (Windows measured; macOS and Linux installers come with the first plan's release phase)
 
 ## Verification
 
@@ -121,4 +121,7 @@ media rules. Hand the Linux packaging requirements to the first plan's phase 9, 
   revision and app release). `docs/architecture.md` gained "Video splitting and conversion". The
   README lists the three tools. The Linux `GST_PLUGIN_PATH` step for local E2E is phase 9's,
   in the E2E section.
-- **Remaining:** installer sizes before and after, measured once phase 9's E2E builds finish.
+- **Installer sizes (Windows x64):** NSIS grew from 2.62 MiB to 8.44 MiB, and MSI from 3.49 MiB to
+  11.25 MiB, with both sidecars bundled. This machine has no macOS or Linux, and CI builds no
+  installers, so those sizes come with the first plan's release phase. The video sidecar itself is
+  18.5–19.6 MB on x64 and 10.9–12.2 MB on arm64.

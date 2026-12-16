@@ -81,7 +81,7 @@ Evidence: [researcher-01](./research/researcher-01-ffmpeg-video-sidecar.md),
 | 7 | [Video splitter UI](./phase-07-video-splitter-ui.md) | Completed |
 | 8 | [Media converter UI](./phase-08-media-converter-ui.md) | Completed |
 | 9 | [E2E and CI](./phase-09-e2e-and-ci.md) | Completed |
-| 10 | [Notices, docs and release hand-off](./phase-10-linux-packaging-notices-and-docs.md) | Pending |
+| 10 | [Notices, docs and release hand-off](./phase-10-linux-packaging-notices-and-docs.md) | Completed |
 
 ## Dependencies
 
