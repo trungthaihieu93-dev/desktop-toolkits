@@ -226,6 +226,10 @@ fn ffmpeg_command_lines() -> String {
     String::from_utf8_lossy(&out.expect("process list is readable").stdout).into_owned()
 }
 
+/// How long to wait for the process list to show a change. Listing processes through PowerShell
+/// can take several seconds per call on Windows runners, Windows on Arm most of all.
+const PROCESS_LIST_LIMIT: Duration = Duration::from_secs(if cfg!(windows) { 30 } else { 10 });
+
 /// Polls `condition` until it holds or `limit` of wall-clock time has passed. The limit counts the
 /// time the condition itself takes: listing processes on Windows can take seconds.
 async fn wait_for(mut condition: impl FnMut() -> bool, limit: Duration) -> bool {
@@ -258,13 +262,13 @@ async fn dropping_a_running_operation_leaves_no_ffmpeg_process() {
     let mut running = Box::pin(compute_peaks(&ff, &long, &mp3, 7_200.0, 4_000, &token));
     let seen = tokio::select! {
         result = running.as_mut() => panic!("peaks finished before the check: {result:?}"),
-        seen = wait_for(|| ffmpeg_command_lines().contains(&marker), Duration::from_secs(10)) => seen,
+        seen = wait_for(|| ffmpeg_command_lines().contains(&marker), PROCESS_LIST_LIMIT) => seen,
     };
     assert!(seen, "the FFmpeg process was never seen running");
     drop(running);
     let gone = wait_for(
         || !ffmpeg_command_lines().contains(&marker),
-        Duration::from_secs(10),
+        PROCESS_LIST_LIMIT,
     )
     .await;
     assert!(gone, "an FFmpeg process outlived the dropped operation");
