@@ -5,6 +5,7 @@
 
 pub mod error;
 pub mod ffmpeg;
+pub mod frames;
 pub mod markers;
 pub mod naming;
 mod output;
@@ -16,6 +17,7 @@ pub mod split_plan;
 
 pub use error::{MediaError, Result};
 pub use ffmpeg::Ffmpeg;
+pub use frames::{FrameTable, frame_table};
 pub use markers::{equal_part_markers, interval_markers};
 pub use peaks::{Peaks, compute_peaks};
 pub use probe::{AudioInfo, MpegVersion, Tags, probe};
