@@ -5,7 +5,7 @@ import { formatClock } from "@/lib/format";
 import { audioUrl, type AudioInfo, type Peaks } from "@/lib/ipc";
 import type { Marker } from "./splitter-reducer";
 import { secsAt } from "./splitter-reducer";
-import { createWaveform, type WaveformHandle } from "./waveform-adapter";
+import { createWaveform, type WaveformHandle } from "../shared/waveform-adapter";
 
 interface WaveformEditorProps {
   info: AudioInfo;

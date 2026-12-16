@@ -10,6 +10,7 @@ import type {
   SplitResult,
 } from "@/lib/ipc";
 import { dirName } from "@/lib/format";
+import type { Confirm, IntervalSettings, Mode } from "../shared/split-types";
 
 export interface Marker {
   id: string;
@@ -18,24 +19,11 @@ export interface Marker {
   suggested: boolean;
 }
 
-export type Mode = "manual" | "silence" | "interval";
-
-export interface IntervalSettings {
-  kind: "every" | "parts";
-  minutes: number;
-  seconds: number;
-  parts: number;
-}
-
 export type RunState =
   | { kind: "idle" }
   | { kind: "conflicts"; names: string[] }
   | { kind: "running"; jobId: string; progress: SplitProgress | null; cancelling: boolean }
   | { kind: "finished"; result: SplitResult };
-
-export type Confirm =
-  | { kind: "replace-markers"; source: "silence" | "interval"; count: number }
-  | { kind: "replace-file"; path: string };
 
 export interface SplitterState {
   /** Increases with every file opened; results for an earlier session are ignored. */

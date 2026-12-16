@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AppError, SilenceOptions } from "@/lib/ipc";
-import type { IntervalSettings, Mode } from "./splitter-reducer";
+import type { IntervalSettings, Mode } from "./split-types";
 
 interface ModePanelProps {
   mode: Mode;

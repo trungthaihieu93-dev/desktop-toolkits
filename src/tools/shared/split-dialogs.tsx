@@ -14,7 +14,7 @@ import { Progress } from "@/components/ui/progress";
 import { baseName } from "@/lib/format";
 import type { SplitProgress, SplitResult } from "@/lib/ipc";
 import { messageFor } from "./error-messages";
-import type { Confirm } from "./splitter-reducer";
+import type { Confirm } from "./split-types";
 
 function FileList({ paths }: { paths: string[] }) {
   return (

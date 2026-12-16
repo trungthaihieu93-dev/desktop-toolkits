@@ -5,7 +5,7 @@ import type { AudioInfo, PlanView, SplitProgress, SplitResult } from "@/lib/ipc"
 import type { FileDropEvent } from "@/lib/ipc/system";
 import { mockTauri } from "@/test/tauri";
 import { Mp3SplitterPage } from "./mp3-splitter-page";
-import type { WaveformCallbacks, WaveformHandle } from "./waveform-adapter";
+import type { WaveformCallbacks, WaveformHandle } from "../shared/waveform-adapter";
 
 // ----- test doubles ------------------------------------------------------------------------
 
@@ -15,8 +15,8 @@ const waveform = vi.hoisted(() => ({
   handle: null as unknown as WaveformHandle,
 }));
 
-vi.mock("./waveform-adapter", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./waveform-adapter")>();
+vi.mock("../shared/waveform-adapter", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../shared/waveform-adapter")>();
   return {
     ...actual,
     createWaveform: vi.fn(

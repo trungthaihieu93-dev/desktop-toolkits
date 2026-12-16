@@ -29,11 +29,16 @@ import {
   type AudioInfo,
 } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
-import { messageFor } from "./error-messages";
-import { ModePanel } from "./mode-panel";
-import { OutputSettings } from "./output-settings";
-import { SegmentList, type SegmentRow } from "./segment-list";
-import { ConfirmDialog, ConflictDialog, ProgressDialog, ResultDialog } from "./split-dialogs";
+import { messageFor } from "../shared/error-messages";
+import { ModePanel } from "../shared/mode-panel";
+import { OutputSettings } from "../shared/output-settings";
+import { SegmentList, type SegmentRow } from "../shared/segment-list";
+import {
+  ConfirmDialog,
+  ConflictDialog,
+  ProgressDialog,
+  ResultDialog,
+} from "../shared/split-dialogs";
 import {
   frameAt,
   initialState,
@@ -42,7 +47,7 @@ import {
   secsAt,
   splitBlocker,
 } from "./splitter-reducer";
-import { maxZoom, peakCountFor, type WaveformHandle } from "./waveform-adapter";
+import { maxZoom, peakCountFor, type WaveformHandle } from "../shared/waveform-adapter";
 import { WaveformEditor } from "./waveform-editor";
 
 const PLAN_DEBOUNCE_MS = 250;
