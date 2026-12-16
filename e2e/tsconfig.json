@@ -7,6 +7,10 @@
     "noEmit": true,
     "strict": true,
     "skipLibCheck": true,
+    // The specs import the app's pure helpers (frame times, formatting), which use this alias.
+    "paths": {
+      "@/*": ["../src/*"]
+    },
     "types": ["node", "mocha", "@wdio/globals/types", "@wdio/tauri-service"]
   },
   "include": ["**/*.ts", "../wdio.conf.ts"]

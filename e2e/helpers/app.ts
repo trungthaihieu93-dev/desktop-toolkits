@@ -14,18 +14,19 @@ import { $, browser } from "@wdio/globals";
 
 export const FIXTURES = path.resolve(import.meta.dirname, "../../crates/media-core/tests/fixtures");
 
-/** A fresh folder holding a copy of `fixture`, so outputs land beside it (the default folder). */
+/** A fresh folder holding a copy of `fixture` (a path under FIXTURES), so outputs land beside it
+ *  (the default folder). */
 export function workFolderWith(fixture: string): { dir: string; file: string } {
   const dir = mkdtempSync(path.join(tmpdir(), "dtk-e2e-"));
-  const file = path.join(dir, fixture);
+  const file = path.join(dir, path.basename(fixture));
   copyFileSync(path.join(FIXTURES, fixture), file);
   return { dir, file };
 }
 
-/** Output MP3 files in `dir`, excluding `source`, sorted by name. */
-export function outputsIn(dir: string, source: string): string[] {
+/** Output files in `dir` ending in `extension`, excluding `source`, sorted by name. */
+export function outputsIn(dir: string, source: string, extension = ".mp3"): string[] {
   return readdirSync(dir)
-    .filter((n) => n.endsWith(".mp3") && n !== path.basename(source))
+    .filter((n) => n.endsWith(extension) && n !== path.basename(source))
     .sort();
 }
 
@@ -34,15 +35,29 @@ export function tempFilesIn(dir: string): string[] {
   return readdirSync(dir).filter((n) => n.startsWith(".dtk-"));
 }
 
+/** The open buttons of the tools' empty pages, which also take a dropped file. */
+export const OPEN_LABEL = {
+  "mp3-splitter": "Open an MP3 file, or drop one here",
+  "video-splitter": "Open a video file, or drop one here",
+  "media-converter": "Open a media file, or drop one here",
+} as const;
+
+export type ToolId = keyof typeof OPEN_LABEL;
+
 /** Opens the MP3 splitter fresh: reload the app on its route, so each test starts clean. */
 export async function openSplitter(): Promise<void> {
+  await openTool("mp3-splitter");
+}
+
+/** Opens a tool fresh: reload the app on its route, so each test starts clean. */
+export async function openTool(tool: ToolId): Promise<void> {
   // Reload after the script returns: a reload inside it never answers the WebDriver call. The
   // marker tells the old page from the new one.
-  await browser.execute(() => {
+  await browser.execute((route) => {
     (window as unknown as { dtkStale?: boolean }).dtkStale = true;
-    window.location.hash = "#/tools/mp3-splitter";
+    window.location.hash = `#/tools/${route}`;
     setTimeout(() => window.location.reload(), 0);
-  });
+  }, tool);
   await browser.waitUntil(
     async () =>
       browser
@@ -50,7 +65,7 @@ export async function openSplitter(): Promise<void> {
         .catch(() => false),
     { timeout: 20_000, timeoutMsg: "the app did not reload" },
   );
-  await $("aria/Open an MP3 file, or drop one here").waitForDisplayed({ timeout: 20_000 });
+  await $(`aria/${OPEN_LABEL[tool]}`).waitForDisplayed({ timeout: 20_000 });
 }
 
 /** Makes the next file or folder dialogs return `results`, in order. */
@@ -61,15 +76,25 @@ export async function nextDialogsReturn(...results: (string | null)[]): Promise<
   }
 }
 
-/** Opens `file` through the (mocked) open dialog and waits for its details and waveform. */
-export async function openFile(file: string): Promise<void> {
+/** Opens `file` in `tool` through the (mocked) open dialog and waits for its details. */
+export async function openFile(file: string, tool: ToolId = "mp3-splitter"): Promise<void> {
   await nextDialogsReturn(file);
-  await $("aria/Open an MP3 file, or drop one here").click();
+  await $(`aria/${OPEN_LABEL[tool]}`).click();
   await $("aria/File details").waitForDisplayed({ timeout: 30_000 });
 }
 
 /** Any element whose own text contains `text`. (A bare `*=text` selector matches links only.) */
 export const withText = (text: string) => $(`//*[contains(text(), ${JSON.stringify(text)})]`);
+
+/** The option named `title` in the radio group labelled `group`. A row names it in its title, a
+ *  segmented button in its whole text. */
+export function option(group: string, title: string) {
+  const name = JSON.stringify(title);
+  return $(
+    `//*[@role='radiogroup' and @aria-label=${JSON.stringify(group)}]` +
+      `//*[@role='radio'][normalize-space(.)=${name} or .//*[normalize-space(text())=${name}]]`,
+  );
+}
 
 export async function waitForWaveform(timeout = 30_000): Promise<void> {
   await $('[aria-label^="Waveform of"]').waitForExist({ timeout });
@@ -115,6 +140,19 @@ export async function waitForSplitReady(timeout = 15_000): Promise<void> {
     timeout,
     timeoutMsg: "the Split button never became enabled",
   });
+}
+
+/** Starts the conversion once the output name is planned, and waits for the result. */
+export async function convertAndWait(): Promise<string> {
+  const convert = await $("button=Convert");
+  await browser.waitUntil(async () => convert.isEnabled(), {
+    timeout: 30_000,
+    timeoutMsg: "the Convert button never became enabled",
+  });
+  await convert.click();
+  const title = await $("h2*=written");
+  await title.waitForDisplayed({ timeout: 120_000 });
+  return title.getText();
 }
 
 // ---- long inputs, built here instead of committed --------------------------------------------
