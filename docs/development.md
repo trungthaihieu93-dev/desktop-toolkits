@@ -133,6 +133,15 @@ Notes:
 - The console shows `JSON error: invalid type: null, expected u32` during test runs. Tauri logs
   this when the test plugin posts an IPC message without a callback id; it is harmless and does
   not occur in normal builds.
+- The video specs assert media state, never pixels: `e2e/helpers/video.ts` reads the preview's
+  `<video>` element, the frames it presents (`requestVideoFrameCallback`) and the frame table from
+  the app's own `frame_table` command, and `e2e/helpers/media.ts` probes written files with the
+  bundled video sidecar (`MEDIA_CORE_FFMPEG_VIDEO`, or the one in `src-tauri/binaries/`).
+- On Linux, `asset://` video plays only through Tauri's GStreamer plugin, which this unbundled
+  build does not find by itself. Put `libgsttauriasset.so` in a folder and set `GST_PLUGIN_PATH`
+  to it before `pnpm test:e2e`; the Linux job in `.github/workflows/ci.yml` shows the pinned
+  download. Without `gstreamer1.0-libav`, H.264 and AAC fall back to still frames, which the specs
+  expect in CI.
 - Failure screenshots and the WebdriverIO log go to `e2e/logs/` (ignored by Git).
 - `pnpm-workspace.yaml` lets `esbuild` run its install script and denies it to `edgedriver` and
   `geckodriver`, browser drivers WebdriverIO pulls in but the embedded server never uses.
@@ -185,6 +194,10 @@ Test fixtures live in `crates/media-core/tests/fixtures/`:
   It needs a development FFmpeg with `libx264` and an HEVC encoder: they cover codecs the CI
   runners cannot encode, such as H.264 with B-frames, HEVC, MPEG-4 in AVI, AC-3 and MPEG-2. Only
   the files are committed; nothing from that FFmpeg ships.
+- **Media for the end-to-end specs** in `video/` (`vp9-opus.webm`, `audio-first.webm`,
+  `tagged-cover.flac`) is generated once by
+  [`scripts/fixtures/generate-e2e-media-fixtures.sh`](../scripts/fixtures/generate-e2e-media-fixtures.sh)
+  with the app's own video sidecar.
 - **Other media** is generated inside the tests with the sidecar's own encoders.
 - **`ffmpeg-output/`** holds captured FFmpeg output that the parsers are tested against. Capture it
   again whenever the pinned FFmpeg version changes.
