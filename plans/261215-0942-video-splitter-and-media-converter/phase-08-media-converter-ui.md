@@ -1,7 +1,7 @@
 ---
 phase: 8
 title: "Phase 8: Media converter UI"
-status: pending
+status: completed
 priority: P1
 effort: "3d"
 dependencies: [2, 6, 7]
@@ -70,9 +70,36 @@ and result flow.
 
 ## Todo
 
-- [ ] Reducer and format options with tests
-- [ ] Codec picker with accessible disabled reasons
-- [ ] Page with tests matching every spec scenario
+- [x] Reducer and format options with tests
+- [x] Codec picker with accessible disabled reasons
+- [x] Page with tests matching every spec scenario
+
+## Implementation notes
+
+- **Modules.** `format-options.ts` (pure: kinds, format rows and captions, codec states,
+  resolutions, quality), `converter-reducer.ts` (state and selectors), `option-group.tsx` (a
+  roving radio group whose unavailable options stay focusable, `aria-disabled` and described by
+  their reason; Radix's RadioGroup skips disabled items, so it is not used), `codec-picker.tsx`,
+  `converter-dialogs.tsx` (progress, result and failures) and the page. The conflict prompt is
+  the shared `ConflictDialog`, which gained a one-file wording (`single`).
+- **Defaults are derived, choices are stored.** A choice the user has not made stays null and
+  resolves to the design's default, so a late encoder check or remux answer changes a default but
+  never a choice. Video starts on MP4 when an MP4 encoder works and suits the file, otherwise
+  WebM; audio on MP3; a remux never.
+- **Rust decides what fits.** Remux rows come from planning each candidate container with
+  `plan_conversion` (refused ones are not offered). Whether an available H.264 or HEVC encoder
+  suits the file (bit depth, size) comes from a plan of that codec: its `unavailable` reason is
+  shown as "Doesn't suit this file". Each answer carries its file session and encoder-check number.
+- **Two backend gaps closed, each with a test.** `Target::Video` takes an optional `audio` codec,
+  checked against the format's (AAC for MP4, Opus for WebM, either for MKV), so MKV offers the
+  design's AAC/Opus list as the spec requires. `ConversionResult` gains `durationSecs`, read back
+  from the written file, for the result dialog.
+- **Labels.** `codecLabel` and `containerLabel` moved to `src/tools/shared/media-labels.ts`.
+- **Not built, by design:** a remux to the source's own container (the mockup's "Remux to MKV"
+  row for an MKV source). Remux captions use Rust's left-out wording ("1 other stream (subtitles
+  or data)") because the probe does not name subtitle formats.
+
+Report: [developer-phase-08-media-converter-ui.md](./reports/developer-phase-08-media-converter-ui.md).
 
 ## Verification
 

@@ -21,8 +21,8 @@ Each group names the phase file that executes it.
 
 ## 4. Converter screen (phase-08-media-converter-ui.md)
 
-- [ ] 4.1 Output kinds, formats, remux, codecs with reasons, resolution and quality; verify with reducer and format-option tests
-- [ ] 4.2 Output name, source guard message, conflicts, progress, cancel, result, errors and keyboard use; verify with `src/tools/media-converter/media-converter-page.test.tsx`
+- [x] 4.1 Output kinds, formats, remux, codecs with reasons, resolution and quality; verify with reducer and format-option tests
+- [x] 4.2 Output name, source guard message, conflicts, progress, cancel, result, errors and keyboard use; verify with `src/tools/media-converter/media-converter-page.test.tsx`
 
 ## 5. End-to-end proof (phase-09-e2e-and-ci.md)
 
