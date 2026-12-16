@@ -301,7 +301,8 @@ be replaced; the run SHALL stop with a name-conflict message.
 
 A cancelled or failed split SHALL leave no partially written file. Parts completed before the stop
 SHALL remain, and the splitter SHALL list them. Temporary files left by an earlier crash of the
-app SHALL be removed the next time it writes to that folder.
+app SHALL be removed the next time it writes to that folder, once nothing has written to them for
+10 minutes.
 
 #### Scenario: Cancel during a split
 

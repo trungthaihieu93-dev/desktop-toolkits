@@ -142,7 +142,7 @@ file that appears at the output name after that confirmation SHALL NOT be replac
 
 A cancelled or failed conversion SHALL leave no partially written file, and the converter SHALL
 say what happened. Temporary files left by an earlier crash of the app SHALL be removed the next
-time it writes to that folder.
+time it writes to that folder, once nothing has written to them for 10 minutes.
 
 #### Scenario: Cancel a conversion
 

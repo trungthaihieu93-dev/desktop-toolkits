@@ -103,9 +103,16 @@ async fn remove_with_retry(path: &Path) {
     }
 }
 
+/// How long a temporary file must have gone unwritten before a sweep deletes it. A process id
+/// names a process on this computer only: in a shared network folder, a file whose id is not
+/// running here may belong to another computer's run that is still writing it.
+const STALE_AFTER: Duration = Duration::from_secs(10 * 60);
+
 /// Deletes temporary files in `dir` that an earlier run of the app left behind when it crashed:
-/// `.dtk-<pid>-…part` files whose process is no longer running. Files of running processes,
-/// including other instances of the app, are left alone.
+/// `.dtk-<pid>-…part` files whose process is not running on this computer and that nothing has
+/// written to for [`STALE_AFTER`]. Files of running processes, including other instances of the
+/// app, and files still being written, such as another computer's in a shared folder, are left
+/// alone.
 pub(crate) fn sweep_stale_temps(dir: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -116,10 +123,22 @@ pub(crate) fn sweep_stale_temps(dir: &Path) {
         let Some(pid) = temp_owner(&name) else {
             continue;
         };
-        if pid != me && !process::is_running(pid) && entry.path().is_file() {
-            let _ = std::fs::remove_file(entry.path());
+        let path = entry.path();
+        if pid != me && !process::is_running(pid) && unwritten_for(&path, STALE_AFTER) {
+            let _ = std::fs::remove_file(path);
         }
     }
+}
+
+/// True if `path` is a plain file (not a link) last modified at least `age` ago. The time is read
+/// from the file itself, which a writer keeps current, rather than from the folder listing.
+fn unwritten_for(path: &Path, age: Duration) -> bool {
+    std::fs::symlink_metadata(path)
+        .ok()
+        .filter(|m| m.is_file())
+        .and_then(|m| m.modified().ok())
+        .and_then(|modified| modified.elapsed().ok())
+        .is_some_and(|elapsed| elapsed >= age)
 }
 
 /// The process id in a temporary file name `.dtk-<pid>-…part`, if `name` is one.
@@ -362,18 +381,31 @@ mod tests {
         assert!(other.path("cut", 1).exists());
     }
 
+    /// Writes `path` and dates its last change `ago` in the past.
+    fn write_dated(path: &Path, ago: Duration) {
+        std::fs::write(path, b"x").unwrap();
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(std::time::SystemTime::now() - ago)
+            .unwrap();
+    }
+
     #[test]
-    fn sweeping_removes_only_files_of_processes_that_ended() {
+    fn sweeping_removes_only_unwritten_files_of_processes_that_ended() {
         let dir = tempfile::tempdir().unwrap();
-        // Process ids are below 2^22 on Linux and multiples of 4 on Windows, so this one does not run.
+        let old = STALE_AFTER + Duration::from_secs(60);
+        // Process ids are below 2^22 on Linux and multiples of 4 on Windows, so these do not run.
         let dead = dir.path().join(".dtk-4194303-0000abcd-0-cut-00001.part");
+        // Another computer's run in a shared folder: an id not running here, still being written.
+        let elsewhere = dir.path().join(".dtk-4194303-0000abce-0-cut-00001.part");
         let mine = TempFiles::new(dir.path()).path("cut", 1);
         let user_file = dir.path().join("holiday.mp4");
-        for path in [&dead, &mine, &user_file] {
-            std::fs::write(path, b"x").unwrap();
-        }
+        write_dated(&dead, old);
+        write_dated(&elsewhere, Duration::from_secs(5));
+        write_dated(&mine, old);
+        write_dated(&user_file, old);
         sweep_stale_temps(dir.path());
         assert!(!dead.exists());
+        assert!(elsewhere.exists());
         assert!(mine.exists());
         assert!(user_file.exists());
     }
