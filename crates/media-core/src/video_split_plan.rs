@@ -61,6 +61,9 @@ pub struct VideoSegment {
     pub seek_secs: f64,
     /// Time from `seek_secs` to the next keyframe, or to the end of the video.
     pub keyframe_gap_secs: f64,
+    /// Half the duration of the part's first frame: the margin a precise cut uses so the frame
+    /// it starts on is kept and the one before it is not.
+    pub half_frame_secs: f64,
     /// How much earlier than its marker the part starts; zero when precise.
     pub shift_secs: f64,
     pub file_name: String,
@@ -203,6 +206,14 @@ pub fn build_video_plan(
                 table.time_secs(end_frame)
             },
             seek_secs: table.time_secs(table.keyframe_at_or_before(start_frame)),
+            half_frame_secs: {
+                let next = if start_frame + 1 < table.len() {
+                    table.time_secs(start_frame + 1)
+                } else {
+                    table.end_secs()
+                };
+                ((next - start_secs) / 2.0).max(0.0005)
+            },
             keyframe_gap_secs: {
                 let seek = table.keyframe_at_or_before(start_frame);
                 let next = table

@@ -181,13 +181,19 @@ fn part_args(
         args.extend(reencode.video.input_args());
     }
     args.extend(["-f".into(), plan.demuxer.clone()]);
+    // Where the input is opened. A lossless cut must land on the part's keyframe exactly, so it
+    // aims just past it. A precise cut decodes accurately and drops every frame before the input
+    // seek, so it aims half a frame before the keyframe, and its output seek keeps the part's
+    // first frame (see the output `-ss` below).
+    let input_seek = match &plan.reencode {
+        None if plan.demuxer == "matroska" => {
+            segment.seek_secs + (segment.keyframe_gap_secs / 2.0).min(MATROSKA_SEEK_LIMIT_SECS)
+        }
+        None => segment.seek_secs + SEEK_SLACK_SECS,
+        Some(_) => (segment.seek_secs - segment.half_frame_secs).max(0.0),
+    };
     if !first {
-        let past = if plan.reencode.is_none() && plan.demuxer == "matroska" {
-            (segment.keyframe_gap_secs / 2.0).min(MATROSKA_SEEK_LIMIT_SECS)
-        } else {
-            SEEK_SLACK_SECS
-        };
-        args.extend(["-ss".into(), secs(segment.seek_secs + past)]);
+        args.extend(["-ss".into(), secs(input_seek)]);
     }
     args.push("-i".into());
     let mut out: Vec<OsString> = args.into_iter().map(OsString::from).collect();
@@ -204,7 +210,11 @@ fn part_args(
             rest.extend(["-avoid_negative_ts".into(), "make_zero".into()]);
         }
         Some(reencode) => {
-            let offset = (segment.start_secs - segment.seek_secs).max(0.0);
+            // Output times count from the input seek. Skipping to just before the part's first
+            // frame keeps that frame, at time zero, and drops the one before it, a whole frame
+            // earlier. (Half a frame here would start the part at half a frame, which the encoder
+            // rounds up to a whole one, and the time limit would then cut the last frame.)
+            let offset = segment.start_secs - input_seek - SEEK_SLACK_SECS;
             if !first && offset > 0.0 {
                 rest.extend(["-ss".into(), secs(offset)]);
             }
@@ -258,6 +268,7 @@ mod tests {
             end_secs: end,
             seek_secs: seek,
             keyframe_gap_secs: 1.0,
+            half_frame_secs: 0.02,
             shift_secs: 0.0,
             file_name: format!("part {index}.mp4"),
             path: PathBuf::from(format!("part {index}.mp4")),
@@ -335,7 +346,8 @@ mod tests {
             std::path::Path::new("t.part"),
         ));
         assert!(
-            args.contains("-ss 2.000500 -i in.mp4 -ss 0.400000"),
+            // Opened half a frame before the keyframe at 2.0, skipping to just before 2.4.
+            args.contains("-ss 1.980000 -i in.mp4 -ss 0.419500"),
             "{args}"
         );
         assert!(args.contains("-c:v hevc_mf -hw_encoding 1"), "{args}");

@@ -201,20 +201,20 @@ async fn precise_parts_start_on_the_marked_frame() {
         "{:?}",
         outcome.status
     );
-    // Part 2 is frames 30 to 59: 30 frames, starting at time zero. A start one frame off would add
-    // or drop a frame at the start or the end.
-    let (part_info, part_table) = open(&ff, &plan.segments[1].path).await;
-    assert_eq!(part_info.video.unwrap().codec, "vp9");
-    assert!(
-        part_table.len().abs_diff(30) <= 1,
-        "{} frames",
-        part_table.len()
-    );
-    assert!(
-        part_table.video_start_secs().abs() < 0.041,
-        "{}",
-        part_table.video_start_secs()
-    );
+    // Parts are frames 0-29, 30-59 and 60-99. A part that starts one frame late ends with the next
+    // part's first frame, so only the last part's count shows it: exact counts prove every start.
+    let mut counts = Vec::new();
+    for segment in &plan.segments {
+        let (part_info, part_table) = open(&ff, &segment.path).await;
+        assert_eq!(part_info.video.unwrap().codec, "vp9");
+        assert!(
+            part_table.video_start_secs().abs() < 1e-3,
+            "{}",
+            part_table.video_start_secs()
+        );
+        counts.push(part_table.len());
+    }
+    assert_eq!(counts, vec![30, 30, 40]);
 }
 
 #[tokio::test]
