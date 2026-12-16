@@ -160,13 +160,14 @@ impl Builder {
     }
 }
 
-/// Reads the frame table of the first video stream of `path`. `demuxer` is the format the probe
-/// detected, forced so the file is read the same way every time. `on_progress` gets the time
-/// reached, in seconds.
+/// Reads the frame table of video stream `stream` of `path`, by its index in the file, since a
+/// file's first video stream may be cover art. `demuxer` is the format the probe detected, forced
+/// so the file is read the same way every time. `on_progress` gets the time reached, in seconds.
 pub async fn frame_table(
     ff: &Ffmpeg,
     path: &Path,
     demuxer: Option<&str>,
+    stream: usize,
     cancel: &CancellationToken,
     mut on_progress: impl FnMut(f64),
 ) -> Result<FrameTable> {
@@ -180,7 +181,8 @@ pub async fn frame_table(
         args.extend(["-f".into(), demuxer.into()]);
     }
     args.extend(["-i".into(), path.as_os_str().to_owned()]);
-    args.extend(["-map", "0:v:0", "-c", "copy", "-f", "framecrc", "-"].map(Into::into));
+    args.extend(["-map".into(), format!("0:{stream}").into()]);
+    args.extend(["-c", "copy", "-f", "framecrc", "-"].map(Into::into));
 
     let mut builder = Builder::default();
     let mut failure = None;

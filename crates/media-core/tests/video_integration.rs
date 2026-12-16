@@ -8,7 +8,9 @@ mod support;
 
 use std::path::Path;
 
-use media_core::{CancellationToken, Container, MediaError, frame_table, probe_media};
+use media_core::{
+    CancellationToken, Container, MediaError, StillKind, frame_jpeg, frame_table, probe_media,
+};
 use support::{make_media, video_ffmpeg};
 
 /// Four seconds of 320x240 video at 25 fps with a keyframe every 10 frames, and a tone.
@@ -118,6 +120,7 @@ async fn lists_every_frame_and_the_keyframes() {
         &ff,
         &path,
         Some("matroska"),
+        0,
         &CancellationToken::new(),
         |_| {},
     )
@@ -160,6 +163,7 @@ async fn keeps_the_start_of_a_video_that_follows_its_audio() {
         &ff,
         &late,
         Some("matroska"),
+        0,
         &CancellationToken::new(),
         |_| {},
     )
@@ -170,4 +174,62 @@ async fn keeps_the_start_of_a_video_that_follows_its_audio() {
         "{}",
         table.video_start_secs()
     );
+}
+
+#[tokio::test]
+async fn makes_still_frames_at_keyframes_and_exact_frames() {
+    let Some(ff) = video_ffmpeg() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let path = vp9_webm(&ff, dir.path());
+    let cancel = CancellationToken::new();
+    let table = frame_table(&ff, &path, Some("matroska"), 0, &cancel, |_| {})
+        .await
+        .unwrap();
+    for kind in [StillKind::Keyframe, StillKind::Exact] {
+        // Inside the video, and in the last group of pictures, where a seek past the last
+        // keyframe must still return a picture.
+        for time in [1.3, table.time_secs(table.len() - 1)] {
+            let jpeg = frame_jpeg(&ff, &path, "matroska", 0, &table, time, 160, kind, &cancel)
+                .await
+                .unwrap();
+            assert!(jpeg.starts_with(&[0xFF, 0xD8]), "{kind:?} at {time}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn refuses_still_frames_out_of_range() {
+    let Some(ff) = video_ffmpeg() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let path = vp9_webm(&ff, dir.path());
+    let cancel = CancellationToken::new();
+    let table = frame_table(&ff, &path, Some("matroska"), 0, &cancel, |_| {})
+        .await
+        .unwrap();
+    for (time, width) in [
+        (1.0, 8),
+        (1.0, 4000),
+        (f64::NAN, 160),
+        (-1.0, 160),
+        (60.0, 160),
+    ] {
+        assert!(
+            matches!(
+                frame_jpeg(
+                    &ff,
+                    &path,
+                    "matroska",
+                    0,
+                    &table,
+                    time,
+                    width,
+                    StillKind::Exact,
+                    &cancel
+                )
+                .await,
+                Err(MediaError::InvalidSettings(_))
+            ),
+            "{time} {width}"
+        );
+    }
 }
