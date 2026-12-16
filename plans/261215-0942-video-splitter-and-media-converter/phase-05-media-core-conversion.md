@@ -26,7 +26,7 @@ Add conversion to `crates/media-core`. It needs:
 - Research: [researcher-01](./research/researcher-01-ffmpeg-video-sidecar.md) Q1, Q5 and Q7.
   Media Foundation needs `nv12` input and, for HEVC, `-hw_encoding 1`. HEVC in MP4 needs the `hvc1`
   tag. VAAPI needs `-init_hw_device` and `hwupload`.
-- Reuse from phase 4: `media_info` (with its forced demuxer and whitelists), `encoders`
+- Reuse from phase 4: `media_info` (with its forced demuxer), `encoders`
   (`EncoderSupport`, `encoder_fits`), `output.rs` (source guard, temp files, disk full), the runner and
   the progress clock.
 - Argument vectors for MF, VideoToolbox and VAAPI are snapshot-tested as pure unit tests, because the

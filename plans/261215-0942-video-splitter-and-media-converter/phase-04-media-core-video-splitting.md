@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Phase 4: Media core: video splitting"
-status: pending
+status: in-progress
 priority: P1
 effort: "6d"
 dependencies: [1, 3]
@@ -193,10 +193,10 @@ and tested against real fixtures:
 
 ## Todo
 
-- [ ] Shared parsers and `output.rs` (guard, stale-temp sweep, disk full); MP3 tests unchanged and green
-- [ ] Media probe with the cross-check, forced demuxer and whitelists; frame table with its cap
-- [ ] Preview frames with bounds and keyframe-before seeking
-- [ ] Encoder detection with timeouts, serial hardware probes, `Unknown` results and `encoder_fits`
+- [x] Shared parsers and `output.rs` (guard, stale-temp sweep, disk full); MP3 tests unchanged and green
+- [x] Media probe with the cross-check and forced demuxer; frame table with its cap
+- [x] Preview frames with bounds and keyframe-before seeking
+- [x] Encoder detection with timeouts, serial hardware probes, `Unknown` results and `encoder_fits`
 - [ ] Peaks and silence generalised in one time reference
 - [ ] Video split plan and execution with integration tests across containers
 
@@ -227,3 +227,14 @@ and tested against real fixtures:
 - **Building the frame table for a multi-hour MKV or TS file on a hard disk takes 30 s or more.**
   - Response: show progress. Probe information appears first, and the timeline appears once the
     table is ready.
+
+## Implementation notes (2026-12-16)
+
+- **Whitelists dropped in favour of the build.** `-format_whitelist` and `-codec_whitelist` would
+  only repeat what `--disable-everything` plus the enabled list already guarantee: the sidecar
+  contains no other demuxer or decoder. Every later call still forces the probed demuxer with
+  `-f`. `.principles/security.md` says so.
+- **Missing system library.** The Linux loader's "error while loading shared libraries" becomes
+  `MediaError::EngineDependencyMissing { library }`, verified in a container without libva.
+- **Encoders on this machine** (Windows x64, NVIDIA): H.264 and HEVC through Media Foundation's
+  hardware path both pass the trial.

@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Phase 3: Video FFmpeg sidecar"
-status: pending
+status: in-progress
 priority: P1
 effort: "4.5d"
 dependencies: [1]
@@ -163,3 +163,22 @@ sidecar's release and checksums are unchanged. CI jobs have both sidecars and li
 - Actions are pinned by commit.
 - Release runs build from clean sources, never from cache.
 - Only a reviewed tag can publish.
+
+## Implementation notes (2026-12-16)
+
+- **Pinned libraries:** libvpx 1.17.0, SVT-AV1 4.3.0 (4.3.1, named in the research, does not
+  exist), dav1d 1.5.5, Opus 1.6.1, and LAME 3.101. LAME 4.1 was six days old when pinned, so the
+  older 3.101 (2026-07) was chosen. LAME needs `--disable-decoder`, otherwise its configure
+  requires libmpg123.
+- **`wrapped_avframe` encoder added**, so decoded video can go to the null muxer (smoke test,
+  decode checks).
+- **Linux needs libdrm too:** `libva-drm2` pulls in `libdrm.so.2`. It is on the smoke test's
+  allowlist and is a dependency of the system package.
+- **Linux x86_64 verified locally** in an `ubuntu:22.04` container: the libraries build in about
+  2 minutes and FFmpeg in about 2 more. The binary is **18.5 MB** (target 20–25 MB). All smoke
+  checks pass, including a lossless cut in MP4, MOV, MKV, WebM, AVI and TS. Without libva the
+  binary does not start ("error while loading shared libraries: libva.so.2"), as researched.
+- **macOS x86_64** builds natively on `macos-15-intel` instead of cross-compiling, for both
+  sidecars.
+- **Remaining:** the six-target CI run, the tag, the checksums, `externalBin` and the shared CI
+  action. These need the branch pushed (user approval).

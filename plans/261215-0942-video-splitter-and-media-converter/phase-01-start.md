@@ -39,7 +39,7 @@ OpenSpec changes before any code, as `AGENTS.md` requires.
 - Amend `.principles/security.md`, section "Processes", for video inputs:
   - the MP3 paths keep `-f mp3`;
   - video and conversion paths pass the demuxer detected at first probe (`-f <demuxer>`), plus
-    `-format_whitelist` and `-codec_whitelist` limited to the enabled set;
+    the build itself limits the formats and codecs to the enabled set;
   - stream facts are never taken from tags.
 - Amend `.principles/security.md`, section "User files": no output may be the source file, even
   after a confirmed replacement.

@@ -58,7 +58,7 @@ media rules. Hand the Linux packaging requirements to the first plan's phase 9, 
     - the two engines;
     - the asset protocol and the scope note for the Linux plugin;
     - the single time reference;
-    - the forced demuxer and whitelists;
+    - the forced demuxer, with the build as the allowlist;
     - the patent posture (not legal advice).
   - `docs/development.md`, section "The FFmpeg sidecar" (there is no `docs/release.md` yet; the
     first plan's phase 9 creates it): a **dependency security policy**. It names which advisories to watch (FFmpeg security page,
