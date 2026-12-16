@@ -9,7 +9,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { appVersion, openExternal } from "@/lib/ipc";
-import { FFMPEG_SOURCE_URL, FFMPEG_VERSION, LGPL_TEXT } from "./third-party";
+import {
+  AUDIO_ENGINE_SOURCE_URL,
+  FFMPEG_VERSION,
+  LGPL_TEXT,
+  VIDEO_ENGINE_SOURCE_URL,
+  VIDEO_LIBRARIES,
+} from "./third-party";
 
 export function AboutDialog({
   open,
@@ -50,9 +56,9 @@ export function AboutDialog({
             Third-party software
           </h3>
           <p>
-            This app includes <strong>FFmpeg {FFMPEG_VERSION}</strong>, licensed under the GNU
-            Lesser General Public License version 2.1 or later. FFmpeg is a trademark of Fabrice
-            Bellard.
+            This app includes two builds of <strong>FFmpeg {FFMPEG_VERSION}</strong>, one for audio
+            and one for video, licensed under the GNU Lesser General Public License version 2.1 or
+            later. FFmpeg is a trademark of Fabrice Bellard.
           </p>
           <div
             role="region"
@@ -62,15 +68,45 @@ export function AboutDialog({
           >
             <pre className="font-sans whitespace-pre-wrap">{LGPL_TEXT}</pre>
           </div>
-          <p>
+          <p className="flex flex-wrap gap-x-4">
             <Button
               variant="link"
               className="h-auto p-0"
-              onClick={() => void openExternal(FFMPEG_SOURCE_URL)}
+              onClick={() => void openExternal(AUDIO_ENGINE_SOURCE_URL)}
             >
-              FFmpeg source code for this version
+              Source of the audio engine
+            </Button>
+            <Button
+              variant="link"
+              className="h-auto p-0"
+              onClick={() => void openExternal(VIDEO_ENGINE_SOURCE_URL)}
+            >
+              Source of the video engine
             </Button>
           </p>
+          <p>The video engine also includes these libraries:</p>
+          <ul aria-label="Libraries in the video engine" className="flex flex-col gap-0.5">
+            {VIDEO_LIBRARIES.map((library) => (
+              <li key={library.name}>
+                <strong>
+                  {library.name} {library.version}
+                </strong>
+                , {library.licence}
+              </li>
+            ))}
+          </ul>
+          <div
+            role="region"
+            aria-label="Licences of the video engine's libraries"
+            tabIndex={0}
+            className="h-24 overflow-auto rounded-md border border-border bg-muted px-2.5 py-2 text-xs text-muted-foreground"
+          >
+            {VIDEO_LIBRARIES.map((library) => (
+              <pre key={library.name} className="mb-3 font-sans whitespace-pre-wrap">
+                {`${library.name}\n\n${library.text}`}
+              </pre>
+            ))}
+          </div>
           <p className="text-xs text-muted-foreground">
             Inter typeface © The Inter Project Authors, SIL Open Font License 1.1.
           </p>

@@ -2,14 +2,19 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { engineAvailable, mockTauri } from "@/test/tauri";
 import { AppShell } from "./app-shell";
-import { FFMPEG_SOURCE_URL, FFMPEG_VERSION } from "./third-party";
+import {
+  AUDIO_ENGINE_SOURCE_URL,
+  FFMPEG_VERSION,
+  VIDEO_ENGINE_SOURCE_URL,
+  VIDEO_LIBRARIES,
+} from "./third-party";
 
 beforeEach(() => {
   window.location.hash = "#/";
 });
 
 describe("About dialog", () => {
-  it("shows the version, the FFmpeg credit, its licence text and a source link", async () => {
+  it("shows the version, the FFmpeg credit, the licences and a source link per engine", async () => {
     const calls = mockTauri({
       engine_status: engineAvailable,
       "plugin:app|version": () => "0.1.0",
@@ -29,19 +34,39 @@ describe("About dialog", () => {
     });
     expect(licence).toHaveTextContent("GNU LESSER GENERAL PUBLIC LICENSE");
 
-    await user.click(
-      within(dialog).getByRole("button", { name: "FFmpeg source code for this version" }),
-    );
-    expect(calls.find((c) => c.cmd === "plugin:opener|open_url")?.args).toMatchObject({
-      url: FFMPEG_SOURCE_URL,
+    await user.click(within(dialog).getByRole("button", { name: "Source of the audio engine" }));
+    await user.click(within(dialog).getByRole("button", { name: "Source of the video engine" }));
+    const opened = calls.filter((c) => c.cmd === "plugin:opener|open_url").map((c) => c.args);
+    expect(opened).toMatchObject([
+      { url: AUDIO_ENGINE_SOURCE_URL },
+      { url: VIDEO_ENGINE_SOURCE_URL },
+    ]);
+
+    const libraries = within(dialog).getByRole("list", { name: "Libraries in the video engine" });
+    for (const name of ["libvpx", "SVT-AV1", "dav1d", "Opus", "LAME"]) {
+      expect(libraries).toHaveTextContent(name);
+    }
+    const texts = within(dialog).getByRole("region", {
+      name: "Licences of the video engine's libraries",
     });
+    expect(texts).toHaveTextContent("Alliance for Open Media Patent License 1.0");
+    expect(texts).toHaveTextContent("GNU LIBRARY GENERAL PUBLIC LICENSE");
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("reads FFmpeg's version and source from the sidecar pin file", () => {
+  it("links each engine to the release that holds its exact sources", () => {
     expect(FFMPEG_VERSION).toMatch(/^\d+\.\d+/);
-    expect(FFMPEG_SOURCE_URL).toBe(`https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz`);
+    expect(AUDIO_ENGINE_SOURCE_URL).toMatch(
+      new RegExp(`^https://github\\.com/[^/]+/[^/]+/releases/tag/ffmpeg-${FFMPEG_VERSION}-\\d+$`),
+    );
+    expect(VIDEO_ENGINE_SOURCE_URL).toMatch(
+      new RegExp(`/releases/tag/ffmpeg-video-${FFMPEG_VERSION}-\\d+$`),
+    );
+    for (const library of VIDEO_LIBRARIES) {
+      expect(library.version).toMatch(/^\d+(\.\d+)+$/);
+      expect(library.text.length).toBeGreaterThan(200);
+    }
   });
 });
