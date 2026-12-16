@@ -7,6 +7,7 @@ use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{MediaError, Result};
+use crate::ffmpeg::parse::{FramecrcLine, framecrc_line, input_dump, parse_ratio};
 use crate::ffmpeg::{Ffmpeg, StdinMode, run_lines};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -157,42 +158,27 @@ struct StreamFacts {
     has_cover_art: bool,
 }
 
-/// Parses lines such as
-/// `Stream #0:0: Audio: mp3 (mp3float), 44100 Hz, stereo, fltp, 128 kb/s, start 0.025057`
-/// and `Duration: 00:00:08.00, start: 0.025056, bitrate: 129 kb/s`.
+/// Reads the MP3 stream's channel layout and bitrate, and whether there is cover art, from lines
+/// such as `Stream #0:0: Audio: mp3 (mp3float), 44100 Hz, stereo, fltp, 128 kb/s`.
 fn parse_input_dump(stderr: &str) -> Option<StreamFacts> {
-    let mut audio_line = None;
-    let mut overall_kbps = None;
-    let mut has_cover_art = false;
-    for line in stderr.lines().map(str::trim) {
-        if line.starts_with("Output #") {
-            break;
-        }
-        if line.starts_with("Duration:") {
-            overall_kbps = line
-                .split("bitrate:")
-                .nth(1)
-                .and_then(|rest| rest.trim().strip_suffix("kb/s"))
-                .and_then(|n| n.trim().parse().ok());
-        } else if line.starts_with("Stream #") {
-            if line.contains(": Audio: mp3") && audio_line.is_none() {
-                audio_line = Some(line);
-            } else if line.contains(": Video:") && line.contains("(attached pic)") {
-                has_cover_art = true;
-            }
-        }
-    }
-    let audio = audio_line?;
-    let fields: Vec<&str> = audio.split(", ").collect();
-    let channel_layout = fields.get(2).map(|s| s.trim().to_owned())?;
+    let dump = input_dump(stderr);
+    let audio = dump
+        .streams
+        .iter()
+        .find(|s| s.kind == "Audio" && s.description.starts_with("mp3"))?;
+    let fields = audio.fields();
+    let channel_layout = (*fields.get(2)?).to_owned();
     let stream_kbps = fields
         .iter()
-        .find_map(|f| f.trim().strip_suffix(" kb/s"))
+        .find_map(|f| f.strip_suffix(" kb/s"))
         .and_then(|n| n.trim().parse().ok());
     Some(StreamFacts {
         channel_layout,
-        bitrate_kbps: stream_kbps.or(overall_kbps),
-        has_cover_art,
+        bitrate_kbps: stream_kbps.or(dump.bitrate_kbps),
+        has_cover_art: dump
+            .streams
+            .iter()
+            .any(|s| s.kind == "Video" && s.is_attached_picture()),
     })
 }
 
@@ -279,30 +265,24 @@ struct FrameFacts {
 
 impl FrameCounter {
     fn feed(&mut self, line: &str) {
-        if let Some(header) = line.strip_prefix('#') {
-            let Some((key, value)) = header.split_once(':') else {
-                return;
-            };
-            let value = value.trim();
-            match key.trim() {
-                "tb 0" => {
-                    if let Some((n, d)) = value.split_once('/') {
-                        self.timebase = n.parse().ok().zip(d.parse().ok());
-                    }
-                }
-                "sample_rate 0" => self.sample_rate = value.parse().ok(),
-                "channel_layout_name 0" => self.channel_layout = Some(value.to_owned()),
+        match framecrc_line(line) {
+            FramecrcLine::Header {
+                key,
+                stream: Some(0),
+                value,
+            } => match key {
+                "tb" => self.timebase = parse_ratio(value),
+                "sample_rate" => self.sample_rate = value.parse().ok(),
+                "channel_layout_name" => self.channel_layout = Some(value.to_owned()),
                 _ => {}
+            },
+            FramecrcLine::Packet(packet) if packet.stream == 0 => {
+                self.count += 1;
+                if self.packet_duration.is_none() {
+                    self.packet_duration = u64::try_from(packet.duration).ok();
+                }
             }
-            return;
-        }
-        let mut fields = line.split(',').map(str::trim);
-        if fields.next() != Some("0") {
-            return;
-        }
-        self.count += 1;
-        if self.packet_duration.is_none() {
-            self.packet_duration = fields.nth(2).and_then(|d| d.parse().ok());
+            _ => {}
         }
     }
 

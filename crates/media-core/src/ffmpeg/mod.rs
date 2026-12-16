@@ -1,5 +1,6 @@
 //! Running the FFmpeg executable: process setup, cancellation and progress parsing.
 
+pub(crate) mod parse;
 mod progress;
 mod runner;
 
