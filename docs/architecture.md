@@ -141,6 +141,44 @@ removed whatever happens. A finished file reaches its final name through a hard 
 if the name exists, so an existing file is never replaced without permission, even one that
 appeared after planning. The OpenSpec design (`openspec/changes/archive/2026-12-15-add-mp3-splitter/design.md`) records the measurements behind this.
 
+## Video splitting and conversion
+
+- **One timeline.** Every time in media-core is in FFmpeg's `-ss` coordinates, with the input's
+  start already removed. Nothing subtracts the first frame's time again.
+- **The same mapping everywhere.** FFmpeg's zero point depends on which streams a command maps:
+  in a transport stream whose audio starts first, the video starts at 0.5 s with the audio mapped
+  and at 0 without. So the frame table, the cuts, conversions and preview copies all map the video
+  plus every audio stream (`frames::cut_maps`). Peaks, silence and still frames map a single
+  stream; they measure the difference with two short packet listings and shift by it.
+- **Lossless cut.** Each part is one FFmpeg call:
+  - `-ss` before the input, on the part's keyframe, streams copied;
+  - `-avoid_negative_ts make_zero`, and never `-copyts`;
+  - capped by `-frames:v` at its planned frame count, because a time limit alone also copies the
+    next keyframe and the B-frames before it;
+  - the first part reads from the file's start.
+
+  Matroska with B-frames seeks one keyframe early, so lossless Matroska seeks aim half-way to the
+  next keyframe. Open-GOP sources, such as broadcast MPEG-2, keep B-frames shown before the
+  keyframe, which players drop or briefly show broken.
+
+- **Precise cut.** The input is opened at the keyframe before the part, an output `-ss` skips to
+  the marked frame, and the part is re-encoded. The encoder follows the source's codec when this
+  computer has one that suits it (`encoder_fits`); otherwise the user chooses WebM or a lossless
+  cut.
+- **Untrusted files.** Media files are untrusted input to memory-unsafe C code.
+  - The demuxer found by the first probe is forced on every later call, and each sidecar contains
+    only the components its tools use.
+  - Codec, picture size and time base come from the packet listing's header, which tags cannot
+    change. The text dump, which a crafted tag can imitate, only adds descriptions.
+  - The security update policy is in [`development.md`](development.md#security-updates).
+- **Linux playback.** Tauri's GStreamer plugin plays `asset://` media and is not limited by the
+  asset protocol's scope. The frontend loads only first-party content under `default-src 'self'`,
+  so this is accepted.
+- **Patents.** This is not legal advice. The video sidecar decodes H.264, HEVC and AAC and encodes
+  AAC, as virtually every app that bundles FFmpeg does. H.264 and HEVC are encoded only through
+  the operating system, whose licence covers them. VP9, AV1 and Opus are royalty-free. Revisit
+  with counsel if downloads approach 100,000 a year or the app becomes commercial.
+
 ## Frontend
 
 - Routing is hash-based (`#/`, `#/tools/<id>`), so navigation uses real links.

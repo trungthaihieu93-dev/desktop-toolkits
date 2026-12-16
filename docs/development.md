@@ -165,59 +165,114 @@ tests, and the app crate's command tests, read the audio engine's path from `MED
 and the video engine's from `MEDIA_CORE_FFMPEG_VIDEO`:
 
 ```bash
-MEDIA_CORE_FFMPEG=/path/to/ffmpeg MEDIA_CORE_FFMPEG_VIDEO=/path/to/ffmpeg cargo test --workspace
+node scripts/ffmpeg/fetch-ffmpeg.mjs   # both sidecars into src-tauri/binaries/, verified
+MEDIA_CORE_FFMPEG=src-tauri/binaries/dtk-ffmpeg-<triple> \
+MEDIA_CORE_FFMPEG_VIDEO=src-tauri/binaries/dtk-ffmpeg-video-<triple> cargo test --workspace
 ```
 
-Without the variable the integration tests are skipped locally; when `CI` is set they fail
-instead, so a missing binary can never pass silently. Any recent full FFmpeg build works for
-development (on Windows, `winget install Gyan.FFmpeg`). The app itself only ever uses its bundled
-FFmpeg.
+Without a variable the tests that need it are skipped locally; when `CI` is set they fail
+instead, so a missing binary can never pass silently. Test against the bundled sidecars: a full
+development FFmpeg has components the sidecars lack, so tests can pass with it and fail in CI.
+The app itself only ever uses its bundled FFmpeg.
 
-Test fixtures live in `crates/media-core/tests/fixtures/`. The MP3 files are generated once by
-[`scripts/fixtures/generate-mp3-fixtures.sh`](../scripts/fixtures/generate-mp3-fixtures.sh)
-(it needs an FFmpeg with the `libmp3lame` encoder) and committed. `ffmpeg-output/` holds captured
-FFmpeg output that the parsers are tested against; re-capture it whenever the pinned FFmpeg
-version changes. Hour-long inputs are built inside the tests and never committed.
+Test fixtures live in `crates/media-core/tests/fixtures/`:
 
-## The FFmpeg sidecar
+- **MP3 files** are generated once by
+  [`scripts/fixtures/generate-mp3-fixtures.sh`](../scripts/fixtures/generate-mp3-fixtures.sh), which
+  needs an FFmpeg with `libmp3lame`.
+- **Video files** in `video/` are generated once by
+  [`scripts/fixtures/generate-video-fixtures.sh`](../scripts/fixtures/generate-video-fixtures.sh).
+  It needs a development FFmpeg with `libx264` and an HEVC encoder: they cover codecs the CI
+  runners cannot encode, such as H.264 with B-frames, HEVC, MPEG-4 in AVI, AC-3 and MPEG-2. Only
+  the files are committed; nothing from that FFmpeg ships.
+- **Other media** is generated inside the tests with the sidecar's own encoders.
+- **`ffmpeg-output/`** holds captured FFmpeg output that the parsers are tested against. Capture it
+  again whenever the pinned FFmpeg version changes.
+- **Hour-long inputs** are built inside the tests and never committed.
 
-The app bundles its own FFmpeg, named `dtk-ffmpeg`, built from source with only the components
-the app uses, under the LGPL 2.1 or later. Everything about it lives in `scripts/ffmpeg/`:
+## The FFmpeg sidecars
 
-| File                     | Purpose                                                                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `ffmpeg-version.conf`    | Pinned FFmpeg version, source URL and SHA256, signing-key fingerprint, build revision, and the repository hosting the binaries |
-| `ffmpeg-release-key.asc` | FFmpeg's release signing key, used to verify the source tarball                                                                |
-| `configure-flags.txt`    | The `./configure` flags (also published with each release)                                                                     |
-| `build-ffmpeg.sh`        | Builds one target: verifies the source, configures, builds, records `build-info`                                               |
-| `smoke-test-ffmpeg.sh`   | Checks version, LGPL licence, required components and linked libraries                                                         |
-| `fetch-ffmpeg.mjs`       | Installs the sidecar for one target, verified against `checksums.sha256`                                                       |
-| `checksums.sha256`       | SHA256 of every published binary                                                                                               |
+The app bundles two builds of FFmpeg, each built from source with only the components its tools
+use, under the LGPL 2.1 or later:
 
-`.github/workflows/ffmpeg-build.yml` builds all six targets, smoke-tests each on a separate runner
-(including `cargo test -p media-core` against it), and publishes them with the source tarball,
-flags and build script to the GitHub release `ffmpeg-<version>-<revision>`. It refuses to replace
-an existing release: to rebuild, raise `FFMPEG_REVISION`.
+| Sidecar            | Used by                         | Release tag                         |
+| ------------------ | ------------------------------- | ----------------------------------- |
+| `dtk-ffmpeg`       | MP3 splitter                    | `ffmpeg-<version>-<revision>`       |
+| `dtk-ffmpeg-video` | Video splitter, media converter | `ffmpeg-video-<version>-<revision>` |
 
-Before the first release exists, or offline, you can develop against any local FFmpeg:
+They are separate because the video build links the system's `libva` on Linux for hardware
+encoding. Without that library the video sidecar cannot start, and the MP3 splitter must keep
+working. The video sidecar also contains libvpx, SVT-AV1, dav1d, Opus and LAME, built from pinned
+sources. Everything about both lives in `scripts/ffmpeg/`:
+
+| File                        | Purpose                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `ffmpeg-version.conf`       | Pinned FFmpeg version, source URL and SHA256, signing-key fingerprint, each sidecar's revision, and the hosting repository |
+| `ffmpeg-release-key.asc`    | FFmpeg's release signing key, used to verify the source tarball                                                            |
+| `configure-flags.txt`       | The audio sidecar's `./configure` flags                                                                                    |
+| `configure-flags-video.txt` | The video sidecar's flags; `build-ffmpeg.sh` adds each system's own encoders                                               |
+| `ffmpeg-deps.conf`          | The video sidecar's libraries: version, URL, SHA256, and where each hash came from                                         |
+| `build-deps.sh`             | Builds those libraries as static libraries, or downloads and verifies their sources (`--fetch-only`)                       |
+| `build-ffmpeg.sh`           | Builds one sidecar for one target: verifies the source, configures, builds, records `build-info`                           |
+| `smoke-test-ffmpeg.sh`      | Checks version, licence, components and linked libraries; for video, also encodes and cuts in every container              |
+| `fetch-ffmpeg.mjs`          | Installs both sidecars for one target, verified against their checksums                                                    |
+| `checksums.sha256`          | SHA256 of every published audio binary                                                                                     |
+| `checksums-video.sha256`    | SHA256 of every published video binary                                                                                     |
+
+`.github/workflows/ffmpeg-build.yml` builds one sidecar for all six targets, chosen by the tag
+prefix (or the `variant` input of a manual run). It smoke-tests each on a separate runner,
+including `cargo test -p media-core` against it and the other sidecar's published release.
+
+- **Publishing:** only a pushed tag publishes. Manual runs build and test only.
+- **The libraries:** they are cached between manual runs, but a release always builds them from
+  verified sources.
+- **What a release carries:** the binaries, the checksums, the flags, the build scripts, and the
+  sources of FFmpeg and, for the video sidecar, every library with its licence and patent files.
+- **No replacement:** the workflow refuses to replace an existing release. To rebuild, raise the
+  sidecar's revision.
+
+To develop offline against any local FFmpeg:
 
 ```bash
-node scripts/ffmpeg/fetch-ffmpeg.mjs --from-file /path/to/ffmpeg
+node scripts/ffmpeg/fetch-ffmpeg.mjs --sidecar video --from-file /path/to/ffmpeg
 ```
 
-This copies the file unverified and is refused in CI; such a binary (often a GPL build) must never
-be shipped.
+This copies the file unverified and is refused in CI. Such a binary is often a GPL build and must
+never be shipped.
 
-### First-time repository setup
+### Releasing a sidecar
 
-1. Set `FFMPEG_RELEASE_REPOSITORY` in `scripts/ffmpeg/ffmpeg-version.conf` to the repository's
-   `owner/name`.
-2. Run the "FFmpeg sidecar" workflow (Actions tab, or push a tag `ffmpeg-<version>-<revision>`).
-3. Copy the release's `checksums.sha256` into `scripts/ffmpeg/` and commit it. Until then, CI jobs
-   that fetch the sidecar fail.
+1. Run the workflow manually with the sidecar's `variant` and fix failures until it is green.
+2. Raise the sidecar's revision in `ffmpeg-version.conf` if that tag was used before, commit, and
+   push the tag `ffmpeg-<version>-<revision>` or `ffmpeg-video-<version>-<revision>`.
+3. Copy the release's `checksums.sha256` to `scripts/ffmpeg/checksums.sha256` (audio) or
+   `checksums-video.sha256` (video), and commit it. CI fetches both sidecars, so CI fails until the
+   checksums match a published release.
 
 ### Upgrading FFmpeg
 
-Download the new tarball and its `.asc`, verify the signature against `ffmpeg-release-key.asc`,
-update version, URL and SHA256 in `ffmpeg-version.conf`, reset `FFMPEG_REVISION` to 1, re-capture
-the parser fixtures in `crates/media-core/tests/fixtures/ffmpeg-output/`, and run the workflow.
+Download the new tarball and its `.asc` and verify the signature against
+`ffmpeg-release-key.asc`. Then:
+
+1. Update the version, URL and SHA256 in `ffmpeg-version.conf`, and reset both revisions to 1.
+2. Capture the parser fixtures in `crates/media-core/tests/fixtures/ffmpeg-output/` again.
+3. Release both sidecars.
+
+### Security updates
+
+Both sidecars are memory-unsafe C code that reads untrusted files: FFmpeg's demuxers and
+decoders, plus dav1d, libvpx, SVT-AV1, Opus and LAME in the video sidecar. Watch these sources for
+security fixes:
+
+- FFmpeg's security page (<https://ffmpeg.org/security.html>) and release announcements;
+- the releases of libvpx, dav1d, SVT-AV1, Opus and LAME;
+- GitHub security advisories for those projects.
+
+A security fix in any of them means a new sidecar revision with the fixed version, and an app
+release, within 14 days. Bump a library by updating its version, URL, SHA256 and hash source in
+`ffmpeg-deps.conf`, then release the video sidecar. The app's own defences are in
+`.principles/security.md`:
+
+- the probed demuxer is forced on every later call;
+- each build contains only the components the tools use;
+- no output may be the source file.

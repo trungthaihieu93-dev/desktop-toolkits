@@ -1,8 +1,13 @@
 # Desktop Toolkits
 
 A cross-platform desktop app (Windows, macOS, Linux) that collects small, focused tools in one
-place, grouped by category. The first category is multimedia, and its first tool splits MP3
-files without re-encoding them.
+place, grouped by category. The first category is multimedia:
+
+- **MP3 Splitter** splits an MP3 into parts without re-encoding it.
+- **Video Splitter** cuts a video into parts, losslessly on keyframes or frame-exact by
+  re-encoding.
+- **Media Converter** converts video and audio between MP4, WebM, MKV, MP3, M4A, WAV, FLAC and
+  Opus, or changes the container without re-encoding.
 
 Built with [Tauri 2](https://v2.tauri.app), Rust and React.
 

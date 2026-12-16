@@ -62,6 +62,37 @@ document the release route.
   as a dependency so MP3 playback works, and the AppImage sets `bundleMediaFramework`.
 - A post-build smoke test runs the bundled sidecar from inside each package format.
 
+<!-- Updated: video tools plan 261215-0942, phase 10 - requirements for the second sidecar -->
+
+### Video tools (plan `261215-0942-video-splitter-and-media-converter`)
+
+The video splitter and media converter add a second sidecar, `dtk-ffmpeg-video` (release
+`ffmpeg-video-9.1-2`, already listed in `externalBin`). This phase owns their packaging:
+
+- **Signing:** the bundler signs every `externalBin`. Check both sidecars are signed and notarized.
+- **deb:** `depends` on `libva2`, `libva-drm2` and `gstreamer1.0-plugins-good`; `recommends`
+  `gstreamer1.0-libav` and `gstreamer1.0-gl`. The video sidecar needs libva at start-up.
+  Recommending libav is not distribution; it lets H.264, AAC and HEVC play where the distro
+  allows.
+- **rpm:** `depends` on `libva` and `gstreamer1-plugins-good`; `recommends`
+  `gstreamer1-plugin-libav`. Fedora's libav build has no H.264 or HEVC; the help text points to
+  RPM Fusion.
+- **AppImage:**
+  - `bundleMediaFramework` stays on. Without it, an AppImage cannot play the MP3 splitter's audio
+    either.
+  - The package smoke test checks the AppDir's GStreamer plugins against an **allowlist**: the
+    files `dpkg -L` lists for the base, good and gl packages, plus `libgsttauriasset.so`. Anything
+    else fails the release, and so does any `libva*`. linuxdeploy copies every plugin on the build
+    machine, unfiltered, and gst-libav, ugly and bad bring GPL code or patent-encumbered decoders.
+  - libva stays out: a bundled libva breaks drivers newer than itself.
+  - On a host without libva, the video tools show "needs libva" and the MP3 splitter works.
+  - If Tauri gives no way to keep libva out, remove it from the AppDir before packing. If that is
+    not possible either, tell the user and mark the AppImage's video tools as needing the system's
+    libva.
+- **Notices:** the GStreamer base and good licences join the AppImage's notices. The video
+  libraries' texts already ship in `src-tauri/resources/licenses/` and show in the About dialog.
+- **Sizes to expect:** the video sidecar is 18.5–19.6 MB on x64 and 10.9–12.2 MB on arm64.
+
 ### Licence and maintenance
 
 - Every installer contains the LGPL 2.1 licence text and an FFmpeg notice, and the About
