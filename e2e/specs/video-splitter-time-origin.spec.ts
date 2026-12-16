@@ -20,16 +20,20 @@ import {
 } from "../helpers/video.ts";
 
 // Where each file must play. Elsewhere a fallback skips the check: Linux CI leaves out gst-libav,
-// as a minimal install does, so H.264 never plays there; WebKit on macOS has no Matroska; and
-// whether Windows Server runners decode H.264 and AAC is not known yet.
+// as a minimal install does, so H.264 never plays there, and WebKit on macOS has no Matroska.
+// Windows Server runners decode H.264 and AAC (checked in CI on 2026-12-16).
 const CASES: { fixture: string; mustPlayOn: NodeJS.Platform[]; videoStartsLate: boolean }[] = [
   {
     fixture: "video/audio-first.webm",
     mustPlayOn: ["win32", "linux", "darwin"],
     videoStartsLate: true,
   },
-  { fixture: "video/audio-first.mkv", mustPlayOn: [], videoStartsLate: true },
-  { fixture: "video/h264-no-editlist.mp4", mustPlayOn: ["darwin"], videoStartsLate: false },
+  { fixture: "video/audio-first.mkv", mustPlayOn: ["win32"], videoStartsLate: true },
+  {
+    fixture: "video/h264-no-editlist.mp4",
+    mustPlayOn: ["win32", "darwin"],
+    videoStartsLate: false,
+  },
 ];
 
 describe("Video splitter: time origin", () => {

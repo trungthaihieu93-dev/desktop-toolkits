@@ -64,8 +64,8 @@ describe("Video splitter: playback", () => {
       expect(preview).toBe("fallback");
       return;
     }
-    if (preview === "fallback" && process.platform !== "darwin") {
-      // Windows Server runners may lack the decoders; this check does not block there yet.
+    if (preview === "fallback" && process.platform === "linux") {
+      // A Linux machine without gst-libav, outside CI.
       console.warn("H.264 with AAC does not play in this webview; the check is skipped");
       this.skip();
     }
