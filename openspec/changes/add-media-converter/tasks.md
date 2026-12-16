@@ -12,7 +12,7 @@ Each group names the phase file that executes it.
 - [x] 2.1 Target model and remux table; verify with unit tests for every codec and container pair
 - [x] 2.2 Argument building for each encoder path and quality level; verify with table-driven unit tests and argument snapshots for the operating-system encoders
 - [x] 2.3 Plan and execute with the source guard, conflicts, cancel and disk full; verify with `crates/media-core/tests/convert_integration.rs`
-- [ ] 2.4 All four modes produce probed-valid outputs, including one operating-system encode on the macOS runner; verify with `crates/media-core/tests/convert_integration.rs`
+- [x] 2.4 All four modes produce probed-valid outputs, including one operating-system encode on the macOS runner; verify with `crates/media-core/tests/convert_integration.rs`
 - [x] 2.5 Preview copy (used by the video splitter); verify with an integration test
 
 ## 3. Commands (phase-06-engines-and-commands.md)
@@ -26,4 +26,4 @@ Each group names the phase file that executes it.
 
 ## 5. End-to-end proof (phase-09-e2e-and-ci.md)
 
-- [ ] 5.1 Video, audio, remux and encoder availability on the real app; verify with the media converter E2E specs on Windows and Linux
+- [x] 5.1 Video, audio, remux and encoder availability on the real app; verify with the media converter E2E specs on Windows and Linux

@@ -38,4 +38,4 @@ Each group names the phase file that executes it.
 
 ## 6. End-to-end proof (phase-09-e2e-and-ci.md)
 
-- [ ] 6.1 Playback, time origin, fallback, lossless, precise, cancel and conflict on the real app; verify with the video splitter E2E specs on Windows and Linux
+- [x] 6.1 Playback, time origin, fallback, lossless, precise, cancel and conflict on the real app; verify with the video splitter E2E specs on Windows and Linux
