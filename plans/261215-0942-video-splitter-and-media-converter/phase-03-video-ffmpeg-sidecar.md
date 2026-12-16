@@ -75,7 +75,7 @@ sidecar `dtk-ffmpeg` (release `ffmpeg-9.1-5`) unchanged.
   - The variant comes from the tag prefix: `ffmpeg-9.*` for audio, `ffmpeg-video-*` for video.
   - Each variant has its own artifact prefix, checksum glob and count.
   - `workflow_dispatch` only builds and smoke-tests. The publish job runs only on a matching tag
-    ref, behind a GitHub Environment that needs a reviewer.
+    ref. The user chose no separate reviewer environment (2026-12-16).
   - The publish job downloads every dependency tarball again and verifies it before attaching.
 - **Release contents.** Tag `ffmpeg-video-9.1-N` carries:
   - the six binaries and their checksums;

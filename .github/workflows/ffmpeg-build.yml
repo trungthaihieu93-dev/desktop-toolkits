@@ -216,9 +216,8 @@ jobs:
   publish:
     name: publish
     needs: [variant, smoke]
-    # Only a pushed release tag publishes, and only after a reviewer approves the environment.
+    # Only a pushed release tag publishes; manual runs stop after the smoke tests.
     if: github.ref_type == 'tag'
-    environment: ffmpeg-release
     runs-on: ubuntu-22.04
     permissions:
       contents: write
