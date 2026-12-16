@@ -5,6 +5,7 @@
 
 mod audio_input;
 pub mod encoders;
+pub mod encoding;
 pub mod error;
 pub mod ffmpeg;
 pub mod frames;
@@ -23,6 +24,7 @@ pub use audio_input::AudioInput;
 pub use encoders::{
     Availability, EncoderSupport, Framework, OsEncoder, VideoCodec, encoder_fits, probe_encoders,
 };
+pub use encoding::{AudioCodec, Quality, VideoEncoder};
 pub use error::{MediaError, Result};
 pub use ffmpeg::Ffmpeg;
 pub use frames::{FrameTable, frame_table};
