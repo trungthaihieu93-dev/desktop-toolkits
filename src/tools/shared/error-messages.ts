@@ -82,9 +82,13 @@ const MESSAGES: Record<ErrorCode, ErrorMessage> = {
 };
 
 /** Title and next step for an error. Validation errors, a missing system library and an
- *  unavailable encoder carry their own specific description. */
-export function messageFor(error: AppError): ErrorMessage {
-  const base = MESSAGES[error.code] ?? MESSAGES.internal;
+ *  unavailable encoder carry their own specific description. `overrides` replaces the wording
+ *  for some codes, in a tool's own words. */
+export function messageFor(
+  error: AppError,
+  overrides: Partial<Record<ErrorCode, ErrorMessage>> = {},
+): ErrorMessage {
+  const base = overrides[error.code] ?? MESSAGES[error.code] ?? MESSAGES.internal;
   const specific =
     error.code === "invalidTemplate" ||
     error.code === "invalidMarkers" ||

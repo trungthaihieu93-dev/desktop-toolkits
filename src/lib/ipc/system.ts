@@ -7,7 +7,10 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 
 /** A URL the webview can play `path` from (allowed once the file was probed). */
-export const audioUrl = (path: string) => convertFileSrc(path);
+export const mediaUrl = (path: string) => convertFileSrc(path);
+
+/** The MP3 splitter's name for {@link mediaUrl}. */
+export const audioUrl = mediaUrl;
 
 export type FileDropEvent =
   { kind: "over" } | { kind: "leave" } | { kind: "drop"; paths: string[] };
@@ -28,6 +31,19 @@ export async function pickMp3File(): Promise<string | null> {
     multiple: false,
     directory: false,
     filters: [{ name: "MP3 audio", extensions: ["mp3"] }],
+  });
+  return typeof picked === "string" ? picked : null;
+}
+
+/** Extensions of the containers the video splitter opens. */
+export const VIDEO_EXTENSIONS = ["mp4", "m4v", "mov", "mkv", "webm", "avi", "ts", "mts", "m2ts"];
+
+/** Asks the user for one video file. Resolves to its path, or null if cancelled. */
+export async function pickVideoFile(): Promise<string | null> {
+  const picked = await open({
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Video", extensions: VIDEO_EXTENSIONS }],
   });
   return typeof picked === "string" ? picked : null;
 }

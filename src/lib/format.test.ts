@@ -1,4 +1,12 @@
-import { baseName, dirName, formatChannels, formatClock, formatSampleRate } from "./format";
+import {
+  baseName,
+  dirName,
+  formatChannels,
+  formatClock,
+  formatMillis,
+  formatSampleRate,
+  parseClock,
+} from "./format";
 
 describe("formatClock", () => {
   it("formats minutes and hours with centiseconds", () => {
@@ -28,5 +36,25 @@ describe("paths", () => {
     expect(baseName("/home/me/concert.mp3")).toBe("concert.mp3");
     expect(dirName("C:\\Music\\Live\\concert.mp3")).toBe("C:\\Music\\Live");
     expect(dirName("/home/me/concert.mp3")).toBe("/home/me");
+  });
+});
+
+describe("formatMillis and parseClock", () => {
+  it("formats video times with milliseconds", () => {
+    expect(formatMillis(0)).toBe("0:00:00.000");
+    expect(formatMillis(723.4)).toBe("0:12:03.400");
+    expect(formatMillis(508.733, { hours: false })).toBe("8:28.733");
+    expect(formatMillis(3_725.0004, { hours: false })).toBe("1:02:05.000");
+    expect(formatMillis(-1)).toBe("0:00:00.000");
+  });
+
+  it("reads typed times and refuses anything else", () => {
+    expect(parseClock("0:08:01.267")).toBeCloseTo(481.267, 6);
+    expect(parseClock("8:01.5")).toBeCloseTo(481.5, 6);
+    expect(parseClock(" 12.25 ")).toBe(12.25);
+    expect(parseClock("1:60")).toBeNull();
+    expect(parseClock("0:61:00")).toBeNull();
+    expect(parseClock("abc")).toBeNull();
+    expect(parseClock("")).toBeNull();
   });
 });

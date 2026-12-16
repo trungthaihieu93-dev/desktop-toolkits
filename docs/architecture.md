@@ -147,6 +147,18 @@ appeared after planning. The OpenSpec design (`openspec/changes/archive/2026-12-
 - Themes come from CSS only: `src/styles/tokens.css` switches on `prefers-color-scheme`.
 - Asynchronous results carry the session or request that asked for them; late results for an
   earlier file are ignored.
+- `src/tools/shared/` holds what both splitters use: the mode panel, segment list, output
+  settings, dialogs, error messages, and the waveform adapter, the only module that talks to
+  wavesurfer.js. The adapter drives an `<audio>` it creates (MP3) or an element it is given (the
+  video preview, or an audio-only clock when the video cannot play).
+- The video splitter shows FFmpeg's `-ss` coordinates (cut time) everywhere. The `<video>`
+  element's own timeline may start elsewhere, so `src/tools/video-splitter/media-time.ts` holds
+  the only conversion: media time = cut time + an origin measured once per playable source, from
+  the `requestVideoFrameCallback` time of the first frame after seeking to the start.
+- Keyframe ticks, thumbnails and the lines crossing the timeline are drawn on canvases outside
+  wavesurfer's shadow root and redrawn from its `scroll`, `zoom` and `redraw` events. Thumbnails
+  and fallback still frames arrive as JPEG bytes from `frame_jpeg` and are drawn with
+  `createImageBitmap`, so the CSP needs no `img-src` for them.
 
 ## Adding a tool
 

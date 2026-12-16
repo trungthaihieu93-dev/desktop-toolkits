@@ -31,10 +31,10 @@ Each group names the phase file that executes it.
 
 ## 5. Splitter screen (phase-07-video-splitter-ui.md)
 
-- [ ] 5.1 Shared components moved without changing MP3 splitter behaviour; verify that the MP3 splitter test suite passes unchanged
-- [ ] 5.2 Timeline with keyframe marks, thumbnails, markers and frame stepping; verify with component tests
-- [ ] 5.3 Playability check, fallback, still frames and preview copy; verify with component tests using mocked media events
-- [ ] 5.4 Modes, cut modes, output, conflicts, progress, cancel, summary, errors and keyboard use; verify with `src/tools/video-splitter/video-splitter-page.test.tsx`
+- [x] 5.1 Shared components moved without changing MP3 splitter behaviour; verify that the MP3 splitter test suite passes unchanged
+- [x] 5.2 Timeline with keyframe marks, thumbnails, markers and frame stepping; verify with component tests
+- [x] 5.3 Playability check, fallback, still frames and preview copy; verify with component tests using mocked media events
+- [x] 5.4 Modes, cut modes, output, conflicts, progress, cancel, summary, errors and keyboard use; verify with `src/tools/video-splitter/video-splitter-page.test.tsx`
 
 ## 6. End-to-end proof (phase-09-e2e-and-ci.md)
 

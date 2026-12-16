@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { baseName } from "@/lib/format";
-import type { SplitProgress, SplitResult } from "@/lib/ipc";
-import { messageFor } from "./error-messages";
+import type { AppError, SplitProgress, SplitResult } from "@/lib/ipc";
+import { messageFor, type ErrorMessage } from "./error-messages";
 import type { Confirm } from "./split-types";
 
 function FileList({ paths }: { paths: string[] }) {
@@ -104,23 +104,28 @@ export function ConflictDialog({
   );
 }
 
+function describeSegment(progress: SplitProgress): string {
+  return progress.stage === "cutting"
+    ? `Cutting segment ${progress.segmentIndex} of ${progress.segmentCount}`
+    : `Writing file ${progress.segmentIndex} of ${progress.segmentCount}: ${progress.fileName}`;
+}
+
 export function ProgressDialog({
   sourceName,
   progress,
   cancelling,
   onCancel,
+  describe = describeSegment,
 }: {
   sourceName: string;
   progress: SplitProgress | null;
   cancelling: boolean;
   onCancel: () => void;
+  /** What is being written, in the tool's words. */
+  describe?: (progress: SplitProgress) => string;
 }) {
   const percent = Math.round((progress?.overallFraction ?? 0) * 100);
-  const status = !progress
-    ? "Starting…"
-    : progress.stage === "cutting"
-      ? `Cutting segment ${progress.segmentIndex} of ${progress.segmentCount}`
-      : `Writing file ${progress.segmentIndex} of ${progress.segmentCount}: ${progress.fileName}`;
+  const status = progress ? describe(progress) : "Starting…";
   return (
     <Dialog open onOpenChange={(open) => !open && !cancelling && onCancel()}>
       <DialogContent showCloseButton={false}>
@@ -146,10 +151,13 @@ export function ResultDialog({
   result,
   onOpenFolder,
   onClose,
+  messages = messageFor,
 }: {
   result: SplitResult;
   onOpenFolder: () => void;
   onClose: () => void;
+  /** Title and next step for a failure, in the tool's words. */
+  messages?: (error: AppError) => ErrorMessage;
 }) {
   const n = result.written.length;
   const files = `${n} ${n === 1 ? "file" : "files"}`;
@@ -165,7 +173,7 @@ export function ResultDialog({
     description = `${n === 1 ? "1 file was" : `${n} files were`} written. No partial file was left.`;
   } else {
     const message = result.error
-      ? messageFor(result.error)
+      ? messages(result.error)
       : { title: "The split failed", description: "" };
     title = message.title;
     description = `${message.description} ${n === 1 ? "1 file was" : `${n} files were`} written. No partial file was left.`;

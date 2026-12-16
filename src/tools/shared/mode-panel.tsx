@@ -25,7 +25,17 @@ interface ModePanelProps {
   onDiscardSuggestions: () => void;
   onIntervalChange: (settings: Partial<IntervalSettings>) => void;
   onGenerate: () => void;
+  /** The tabs, in order; a tool without silence detection leaves it out. */
+  tabs?: Mode[];
+  addMarkerLabel?: string;
+  manualHint?: string;
 }
+
+const TAB_LABELS: Record<Mode, string> = {
+  manual: "Manual",
+  silence: "Silence",
+  interval: "Interval",
+};
 
 function number(value: string): number {
   const n = Number(value);
@@ -33,6 +43,7 @@ function number(value: string): number {
 }
 
 export function ModePanel(props: ModePanelProps) {
+  const tabs = props.tabs ?? ["manual", "silence", "interval"];
   const suggestions = props.suggestionCount > 0 && (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-muted-foreground">
@@ -50,15 +61,17 @@ export function ModePanel(props: ModePanelProps) {
   return (
     <Tabs value={props.mode} onValueChange={(v) => props.onModeChange(v as Mode)}>
       <TabsList aria-label="How to place markers">
-        <TabsTrigger value="manual">Manual</TabsTrigger>
-        <TabsTrigger value="silence">Silence</TabsTrigger>
-        <TabsTrigger value="interval">Interval</TabsTrigger>
+        {tabs.map((tab) => (
+          <TabsTrigger key={tab} value={tab}>
+            {TAB_LABELS[tab]}
+          </TabsTrigger>
+        ))}
       </TabsList>
 
       <TabsContent value="manual" className="flex flex-col gap-2 pt-2">
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={props.onAddMarker}>
-            Add marker at playhead
+            {props.addMarkerLabel ?? "Add marker at playhead"}
           </Button>
           <Button
             variant="outline"
@@ -69,70 +82,75 @@ export function ModePanel(props: ModePanelProps) {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Drag markers on the waveform, or select one and use ← → to move it by one frame.
+          {props.manualHint ??
+            "Drag markers on the waveform, or select one and use ← → to move it by one frame."}
         </p>
         {suggestions}
       </TabsContent>
 
-      <TabsContent value="silence" className="flex flex-col gap-2 pt-2">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="silence-threshold">Threshold</Label>
-            <span className="flex items-center gap-1.5">
-              <Input
-                id="silence-threshold"
-                type="number"
-                min={-90}
-                max={-10}
-                step={1}
-                className="w-20 tabular"
-                aria-label="Silence threshold in decibels"
-                value={props.silence.thresholdDb}
-                onChange={(e) => props.onSilenceChange({ thresholdDb: number(e.target.value) })}
-              />
-              dB
-            </span>
+      {tabs.includes("silence") && (
+        <TabsContent value="silence" className="flex flex-col gap-2 pt-2">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="silence-threshold">Threshold</Label>
+              <span className="flex items-center gap-1.5">
+                <Input
+                  id="silence-threshold"
+                  type="number"
+                  min={-90}
+                  max={-10}
+                  step={1}
+                  className="w-20 tabular"
+                  aria-label="Silence threshold in decibels"
+                  value={props.silence.thresholdDb}
+                  onChange={(e) => props.onSilenceChange({ thresholdDb: number(e.target.value) })}
+                />
+                dB
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="silence-duration">Minimum silence</Label>
+              <span className="flex items-center gap-1.5">
+                <Input
+                  id="silence-duration"
+                  type="number"
+                  min={0.1}
+                  max={30}
+                  step={0.1}
+                  className="w-20 tabular"
+                  aria-label="Minimum silence in seconds"
+                  value={props.silence.minDurationSecs}
+                  onChange={(e) =>
+                    props.onSilenceChange({ minDurationSecs: number(e.target.value) })
+                  }
+                />
+                s
+              </span>
+            </div>
+            {props.silenceRunning ? (
+              <Button variant="outline" onClick={props.onCancelSilence}>
+                <Loader2 aria-hidden="true" className="animate-spin" />
+                Cancel detection
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={props.onDetectSilence}>
+                Detect silence
+              </Button>
+            )}
           </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="silence-duration">Minimum silence</Label>
-            <span className="flex items-center gap-1.5">
-              <Input
-                id="silence-duration"
-                type="number"
-                min={0.1}
-                max={30}
-                step={0.1}
-                className="w-20 tabular"
-                aria-label="Minimum silence in seconds"
-                value={props.silence.minDurationSecs}
-                onChange={(e) => props.onSilenceChange({ minDurationSecs: number(e.target.value) })}
-              />
-              s
-            </span>
-          </div>
-          {props.silenceRunning ? (
-            <Button variant="outline" onClick={props.onCancelSilence}>
-              <Loader2 aria-hidden="true" className="animate-spin" />
-              Cancel detection
-            </Button>
-          ) : (
-            <Button variant="outline" onClick={props.onDetectSilence}>
-              Detect silence
-            </Button>
+          {props.silenceRunning && (
+            <p role="status" className="text-muted-foreground">
+              Detecting silence…
+            </p>
           )}
-        </div>
-        {props.silenceRunning && (
-          <p role="status" className="text-muted-foreground">
-            Detecting silence…
-          </p>
-        )}
-        {props.silenceError && (
-          <p role="alert" className="text-xs text-destructive">
-            {props.silenceError.message}
-          </p>
-        )}
-        {suggestions}
-      </TabsContent>
+          {props.silenceError && (
+            <p role="alert" className="text-xs text-destructive">
+              {props.silenceError.message}
+            </p>
+          )}
+          {suggestions}
+        </TabsContent>
+      )}
 
       <TabsContent value="interval" className="flex flex-col gap-2 pt-2">
         <fieldset className="flex flex-wrap items-end gap-4">

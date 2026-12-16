@@ -11,6 +11,32 @@ export function formatClock(secs: number, { centiseconds = true } = {}): string 
   return centiseconds ? `${base}.${pad(c)}` : base;
 }
 
+/** `H:MM:SS.mmm` (the hour always shown) or, with `hours: false` and under an hour,
+ *  `M:SS.mmm`: video times, which step by frames rather than centiseconds. */
+export function formatMillis(secs: number, { hours = true } = {}): string {
+  const millis = Math.round(Math.max(0, secs) * 1000);
+  const h = Math.floor(millis / 3_600_000);
+  const m = Math.floor(millis / 60_000) % 60;
+  const s = Math.floor(millis / 1000) % 60;
+  const ms = millis % 1000;
+  const pad = (n: number, width = 2) => String(n).padStart(width, "0");
+  const tail = `${pad(s)}.${pad(ms, 3)}`;
+  return hours || h > 0 ? `${h}:${pad(m)}:${tail}` : `${m}:${tail}`;
+}
+
+/** Reads a typed time: `H:MM:SS.mmm`, `M:SS.mmm` or plain seconds, with any fraction.
+ *  Returns null for anything else. */
+export function parseClock(text: string): number | null {
+  const match = /^\s*(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)\s*$/.exec(text);
+  if (!match) return null;
+  const [, a, b, c] = match;
+  const [h, m] = b !== undefined ? [Number(a), Number(b)] : [0, a !== undefined ? Number(a) : 0];
+  const s = Number(c);
+  if ((a !== undefined && (m >= 60 || s >= 60)) || (b === undefined && a !== undefined && s >= 60))
+    return null;
+  return h * 3600 + m * 60 + s;
+}
+
 /** `44.1 kHz`, `22.05 kHz`, `48 kHz`. */
 export function formatSampleRate(hz: number): string {
   return `${Number((hz / 1000).toFixed(2))} kHz`;

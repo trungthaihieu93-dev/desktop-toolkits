@@ -68,4 +68,16 @@ describe("messageFor", () => {
       );
     }
   });
+
+  it("takes a tool's own wording for some codes", () => {
+    const overrides = {
+      engineFailed: { title: "The split failed in the media engine", description: "Try again." },
+    };
+    expect(messageFor({ code: "engineFailed", message: "", detail: null }, overrides).title).toBe(
+      "The split failed in the media engine",
+    );
+    expect(messageFor({ code: "diskFull", message: "", detail: null }, overrides).title).toBe(
+      "The disk is full",
+    );
+  });
 });
