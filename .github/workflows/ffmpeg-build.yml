@@ -80,9 +80,14 @@ jobs:
           sudo apt-get install -y build-essential pkg-config nasm gnupg xz-utils curl zlib1g-dev \
             cmake meson ninja-build libva-dev
 
+      # meson through pipx: Homebrew's meson pulls in its own Python, whose link step can fail
+      # against the runner's preinstalled one.
       - name: Install build tools (macOS)
         if: runner.os == 'macOS'
-        run: brew install nasm meson ninja
+        run: |
+          brew install nasm ninja
+          pipx install meson
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Install build tools (Windows)
         if: runner.os == 'Windows'
