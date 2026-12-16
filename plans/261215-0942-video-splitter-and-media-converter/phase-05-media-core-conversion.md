@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Phase 5: Media core: conversion"
-status: pending
+status: completed
 priority: P1
 effort: "4d"
 dependencies: [1, 3, 4]
@@ -99,11 +99,11 @@ Add conversion to `crates/media-core`. It needs:
 
 ## Todo
 
-- [ ] Target model and remux table
-- [ ] Argument builder with unit tests
-- [ ] Plan and execute with safe output
-- [ ] Integration tests for all four modes
-- [ ] Preview copy
+- [x] Target model and remux table
+- [x] Argument builder with unit tests
+- [x] Plan and execute with safe output
+- [x] Integration tests for all four modes
+- [x] Preview copy
 
 ## Verification
 
@@ -127,3 +127,17 @@ OS-encoder path passes on every machine whose probe succeeds.
     1. Try `-allow_sw 1` in the probe and the job.
     2. If that still fails, ask the user to choose between two options: a self-hosted or local run as
        the required check, or a non-blocking check.
+
+## Implementation notes (2026-12-16)
+
+- Encoder settings live in `encoding.rs`, shared with the precise cut. Media Foundation uses its
+  quality mode (`-rate_control quality -quality N`), verified with hardware H.264 and HEVC here.
+  VideoToolbox uses a bitrate scaled to the output height, because its constant quality works on
+  Apple silicon only.
+- Remux is offered only to a container other than the source's (approved design decision,
+  2026-12-16) and keeps the cut's mapping: video plus every audio stream. Cover art and
+  subtitle/data streams are listed as left out.
+- WAV keeps 24 bits for lossless sources (FLAC, ALAC, 24/32-bit PCM), 16 otherwise.
+- All conversion integration tests pass locally, including an H.264 MP4 through Media Foundation.
+  The macOS CI check (VideoToolbox must encode there) waits for the first CI run with the video
+  sidecar.
