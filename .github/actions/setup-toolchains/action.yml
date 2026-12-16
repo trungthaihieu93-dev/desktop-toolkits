@@ -11,6 +11,8 @@ runs:
         sudo apt-get update
         sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
           libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+        # The video sidecar needs the system's libva at start-up, as installed apps declare.
+        sudo apt-get install -y libva2 libva-drm2
 
     - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -25,14 +27,15 @@ runs:
 
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-    # The app crate's build script needs the sidecar, and media-core's tests run against it.
-    - name: Fetch the FFmpeg sidecar
+    # The app crate's build script needs both sidecars, and media-core's tests run against them.
+    - name: Fetch the FFmpeg sidecars
       shell: bash
       run: |
         node scripts/ffmpeg/fetch-ffmpeg.mjs
         triple="$(rustc --print host-tuple)"
         ext=""; case "$triple" in *windows*) ext=".exe" ;; esac
         echo "MEDIA_CORE_FFMPEG=$GITHUB_WORKSPACE/src-tauri/binaries/dtk-ffmpeg-$triple$ext" >> "$GITHUB_ENV"
+        echo "MEDIA_CORE_FFMPEG_VIDEO=$GITHUB_WORKSPACE/src-tauri/binaries/dtk-ffmpeg-video-$triple$ext" >> "$GITHUB_ENV"
 
     - name: Install JavaScript dependencies
       shell: bash

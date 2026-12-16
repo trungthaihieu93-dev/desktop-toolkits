@@ -1,0 +1,6 @@
+3c0389b006826d06d506808d41914152a8ed393b19ee73b5ee68d6df039fff54  dtk-ffmpeg-video-aarch64-apple-darwin
+b73a750dac1a7e897c3911ee2df35d7e484d2a486a85b0e6014e0998d6c2e2db  dtk-ffmpeg-video-aarch64-pc-windows-msvc.exe
+61c1b89bdff5b1bf4c9221eebdf81f3b511f4e5a2efb600cd82ebb90516f66c8  dtk-ffmpeg-video-aarch64-unknown-linux-gnu
+ed35d50bcee96a30cd2af27f71b65af903ee0d6314bd952c2d7b1de368eacc20  dtk-ffmpeg-video-x86_64-apple-darwin
+c53d7abaeaa605c058b173efc5acdd55b2b6e42d8a70b6c36cda5b0333226192  dtk-ffmpeg-video-x86_64-pc-windows-msvc.exe
+8f193720eda07cd44ce81642d3be8b63cf88e9bf9ef8f02578681ddbdbebee32  dtk-ffmpeg-video-x86_64-unknown-linux-gnu

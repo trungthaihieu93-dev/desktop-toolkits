@@ -34,7 +34,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "externalBin": ["binaries/dtk-ffmpeg"],
+    "externalBin": ["binaries/dtk-ffmpeg", "binaries/dtk-ffmpeg-video"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
