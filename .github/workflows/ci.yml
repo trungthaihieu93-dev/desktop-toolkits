@@ -141,35 +141,32 @@ jobs:
       - name: Build the app with the WebDriver server
         run: pnpm build:e2e
 
-      # On Linux, asset:// media plays only through Tauri's GStreamer plugin, which the CLI carries
-      # and extracts when it bundles. Packaged and `tauri dev` builds then find it themselves
-      # (crates/tauri/src/app.rs, "GST_PLUGIN_PATH"); this unbundled test build does not, so a deb
-      # bundle of the same binary extracts it and GST_PLUGIN_PATH points GStreamer at it.
-      # Fallback if this breaks: build libgsttauriasset.so from tauri-apps/tauri-gstreamer-plugin at
-      # a pinned commit with `cargo build --release`.
+      # On Linux, asset:// media plays only through Tauri's GStreamer plugin. Packaged and
+      # `tauri dev` builds find it themselves (crates/tauri/src/app.rs, "GST_PLUGIN_PATH"); this
+      # unbundled test build does not, so CI fetches the same release the Tauri CLI bundles, pinned
+      # by version and SHA256 (built from tauri-apps/tauri-gstreamer-plugin@17eb91d), and points
+      # GST_PLUGIN_PATH at it. Fallbacks: `tauri bundle --bundles deb` extracts it to
+      # ~/.cache/tauri/gstreamer-1.0/x86_64 but also marks the test binary as a deb install; or build
+      # it from that commit with `cargo build --release`.
       - name: Provide the asset:// GStreamer plugin
         if: runner.os == 'Linux'
         shell: bash
+        env:
+          PLUGIN_URL: https://github.com/tauri-apps/tauri-gstreamer-plugin/releases/download/gst-plugin-tauri-v0.0.2/libgsttauriasset-x86_64.so
+          PLUGIN_SHA256: 7e94585bd146e20022df4fee574f10967840bae9ded3b5099a13b182cdb0d2f8
         run: |
-          pnpm tauri bundle --debug --bundles deb --config src-tauri/tauri.e2e.conf.json
-          plugin="$(find "$HOME/.cache/tauri" target -name libgsttauriasset.so -print -quit 2>/dev/null || true)"
-          if [ -z "$plugin" ]; then
-            mkdir -p "$RUNNER_TEMP/deb"
-            dpkg-deb -x "$(ls target/debug/bundle/deb/*.deb | head -n 1)" "$RUNNER_TEMP/deb"
-            plugin="$(find "$RUNNER_TEMP/deb" -name libgsttauriasset.so -print -quit)"
-          fi
-          if [ -z "$plugin" ]; then
-            echo "::error::libgsttauriasset.so was neither extracted nor in the deb bundle"
-            exit 1
-          fi
-          echo "Using $plugin"
-          echo "GST_PLUGIN_PATH=$(dirname "$plugin")" >> "$GITHUB_ENV"
+          dir="$RUNNER_TEMP/gstreamer-1.0"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/libgsttauriasset.so" "$PLUGIN_URL"
+          echo "$PLUGIN_SHA256  $dir/libgsttauriasset.so" | sha256sum -c -
+          echo "GST_PLUGIN_PATH=$dir" >> "$GITHUB_ENV"
 
-      - name: Check the GStreamer plugins video playback needs
+      # vp9dec (VP9) and matroskademux (WebM) come from plugins-good, opusdec from plugins-base.
+      - name: Check the GStreamer elements video playback needs
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          for name in vpxdec matroskademux opusdec tauriasset; do
+          for name in vp9dec matroskademux opusdec tauriasset; do
             if ! gst-inspect-1.0 "$name" > /dev/null; then
               echo "::error::GStreamer has no '$name' (GST_PLUGIN_PATH=$GST_PLUGIN_PATH)"
               exit 1
