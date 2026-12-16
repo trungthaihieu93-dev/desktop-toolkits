@@ -261,19 +261,51 @@ async fn finds_which_operating_system_encoders_work() {
     eprintln!("{support:?}");
 }
 
-/// A 6-second video whose tone stops between 2 and 4 seconds.
+/// A 6-second video whose tone stops between 2 and 4 seconds. The audio is written here as a WAV
+/// file, because the video sidecar has no filter that silences part of a tone.
 fn video_with_a_gap(ff: &media_core::Ffmpeg, dir: &Path) -> std::path::PathBuf {
+    let rate = 48_000u32;
+    let samples: Vec<i16> = (0..6 * rate)
+        .map(|i| {
+            let t = f64::from(i) / f64::from(rate);
+            if (2.0..4.0).contains(&t) {
+                0
+            } else {
+                ((t * 440.0 * std::f64::consts::TAU).sin() * 4_000.0) as i16
+            }
+        })
+        .collect();
+    let wav = dir.join("gap.wav");
+    let data_len = (samples.len() * 2) as u32;
+    let mut bytes = Vec::with_capacity(44 + data_len as usize);
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
+    bytes.extend_from_slice(b"WAVEfmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    bytes.extend_from_slice(&1u16.to_le_bytes()); // mono
+    bytes.extend_from_slice(&rate.to_le_bytes());
+    bytes.extend_from_slice(&(rate * 2).to_le_bytes());
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&16u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&data_len.to_le_bytes());
+    for sample in samples {
+        bytes.extend_from_slice(&sample.to_le_bytes());
+    }
+    std::fs::write(&wav, bytes).unwrap();
     let path = dir.join("gap.mkv");
-    let graph = "testsrc2=s=160x120:r=25:d=6[v];sine=f=440:d=6,volume='if(between(t,2,4),0,1)':eval=frame[a]";
     make_media(
         ff,
         &[
             "-filter_complex",
-            graph,
+            "testsrc2=s=160x120:r=25:d=6[v]",
+            "-i",
+            wav.to_str().unwrap(),
             "-map",
             "[v]",
             "-map",
-            "[a]",
+            "0:a",
             "-g",
             "25",
             "-c:v",
@@ -326,8 +358,7 @@ async fn peaks_of_a_videos_audio_know_where_the_audio_starts() {
         .await
         .unwrap();
     assert!(peaks.start_secs.abs() < 0.05, "{}", peaks.start_secs);
-    // The tone (FFmpeg's sine source plays at 1/8 of full scale), silence from 2 to 4 seconds,
-    // then the tone again.
+    // The tone (written at about 1/8 of full scale), silence from 2 to 4 seconds, then the tone.
     let at = |secs: f64| peaks.peaks[((secs - peaks.start_secs) / peaks.seconds_per_peak) as usize];
     assert!(
         at(1.0) > 0.1 && at(3.0) < 0.01 && at(5.0) > 0.1,
