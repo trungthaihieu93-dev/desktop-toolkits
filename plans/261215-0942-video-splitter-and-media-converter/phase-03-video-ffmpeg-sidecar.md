@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Phase 3: Video FFmpeg sidecar"
-status: in-progress
+status: completed
 priority: P1
 effort: "4.5d"
 dependencies: [1]
@@ -123,13 +123,13 @@ sidecar `dtk-ffmpeg` (release `ffmpeg-9.1-5`) unchanged.
 
 ## Todo
 
-- [ ] Dependencies pinned with hash sources, built from source, with a per-target cache that tag runs skip
-- [ ] Video flags file (with TS/AVI muxers and MPEG-2/MP2) and a parameterised build script
-- [ ] Smoke test for the video variant, with the round trip per container
-- [ ] Workflow: variants from tags, dispatch never publishes, publishing behind an environment
-- [ ] Six video binaries released with their sources and licences, and checksums committed
-- [ ] Fetch script, `externalBin` and the shared CI action updated (`MEDIA_CORE_FFMPEG_VIDEO`, libva)
-- [ ] Sizes recorded
+- [x] Dependencies pinned with hash sources, built from source, with a per-target cache that tag runs skip
+- [x] Video flags file (with TS/AVI muxers and MPEG-2/MP2) and a parameterised build script
+- [x] Smoke test for the video variant, with the round trip per container
+- [x] Workflow: variants from tags, dispatch never publishes, publishing behind an environment
+- [x] Six video binaries released with their sources and licences, and checksums committed
+- [x] Fetch script, `externalBin` and the shared CI action updated (`MEDIA_CORE_FFMPEG_VIDEO`, libva)
+- [x] Sizes recorded
 
 ## Verification
 
@@ -182,3 +182,36 @@ sidecar's release and checksums are unchanged. CI jobs have both sidecars and li
   sidecars.
 - **Remaining:** the six-target CI run, the tag, the checksums, `externalBin` and the shared CI
   action. These need the branch pushed (user approval).
+
+## Release (2026-12-16)
+
+- **Published `ffmpeg-video-9.1-2`.** It contains six binaries, their checksums (committed as
+  `scripts/ffmpeg/checksums-video.sha256`), and the sources and licence files of FFmpeg, libvpx,
+  SVT-AV1, dav1d, Opus and LAME, plus the flags file and both build scripts.
+- **Revision 1 was tagged but never published.** Its Windows on Arm smoke job twice failed an MP3
+  safety test that waits for the process list, which is slow on that runner. The test now waits
+  30 s on Windows. A revision-2 Linux Arm build hit a dropped connection to xiph.org; downloads
+  now retry all errors.
+- **Sizes:**
+
+  | Target | Size |
+  |---|---|
+  | Windows x64 | 19.6 MB |
+  | macOS x64 | 18.5 MB |
+  | Linux x64 | 18.5 MB |
+  | Linux arm64 | 12.2 MB |
+  | macOS arm64 | 11.7 MB |
+  | Windows arm64 | 10.9 MB |
+
+  The audio sidecar is 1.5 MB.
+- **CI-only fixes on the way:**
+  - Perl for libvpx in MSYS2;
+  - `--disable-rtcd` for Opus on Windows on Arm;
+  - LAME built as C17 for GCC 15 and clang;
+  - meson installed through pipx on macOS, because Homebrew's Python failed to link.
+- **VideoToolbox encodes on both macOS runners.** The conversion test that fails on macOS CI
+  without it passed.
+- **Wired in.** `externalBin` lists `dtk-ffmpeg-video`. The shared CI action exports
+  `MEDIA_CORE_FFMPEG_VIDEO` and installs `libva2` and `libva-drm2` on Linux. Every Rust suite
+  passes locally against the published Windows x64 binary, including an H.264 MP4 through Media
+  Foundation.

@@ -74,7 +74,7 @@ Evidence: [researcher-01](./research/researcher-01-ffmpeg-video-sidecar.md),
 |---|-------|--------|
 | 1 | [Specs and housekeeping](./phase-01-start.md) | Completed |
 | 2 | [Screen designs](./phase-02-screen-designs.md) | Completed |
-| 3 | [Video FFmpeg sidecar](./phase-03-video-ffmpeg-sidecar.md) | In progress |
+| 3 | [Video FFmpeg sidecar](./phase-03-video-ffmpeg-sidecar.md) | Completed |
 | 4 | [Media core: video splitting](./phase-04-media-core-video-splitting.md) | Completed |
 | 5 | [Media core: conversion](./phase-05-media-core-conversion.md) | Completed |
 | 6 | [Engines and commands](./phase-06-engines-and-commands.md) | Completed |

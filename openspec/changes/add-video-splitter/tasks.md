@@ -9,8 +9,8 @@ Each group names the phase file that executes it.
 
 ## 2. Video engine (phase-03-video-ffmpeg-sidecar.md)
 
-- [ ] 2.1 LGPL video engine for six targets with TS, AVI and MPEG-2 support; verify with the per-container lossless round trip in the smoke test
-- [ ] 2.2 Fetch script with checksums for both engines; verify it rejects a tampered binary
+- [x] 2.1 LGPL video engine for six targets with TS, AVI and MPEG-2 support; verify with the per-container lossless round trip in the smoke test
+- [x] 2.2 Fetch script with checksums for both engines; verify it rejects a tampered binary
 
 ## 3. Media core (phase-04-media-core-video-splitting.md)
 
