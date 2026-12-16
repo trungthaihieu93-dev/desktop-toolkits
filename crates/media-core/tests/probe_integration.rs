@@ -5,7 +5,9 @@
 
 mod support;
 
-use media_core::{CancellationToken, Ffmpeg, MediaError, MpegVersion, compute_peaks, probe};
+use media_core::{
+    AudioInput, CancellationToken, Ffmpeg, MediaError, MpegVersion, compute_peaks, probe,
+};
 use support::{ffmpeg, fixture, mp3_frames::Mp3File};
 
 #[tokio::test]
@@ -90,6 +92,7 @@ async fn peaks_follow_the_loudness_of_the_audio() {
     let peaks = compute_peaks(
         &ff,
         &path,
+        &AudioInput::mp3(),
         info.duration_secs,
         130,
         &CancellationToken::new(),

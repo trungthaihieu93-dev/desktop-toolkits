@@ -55,6 +55,8 @@ export interface AudioInfo {
 export interface Peaks {
   peaks: number[];
   secondsPerPeak: number;
+  /** Where the audio starts on the media timeline; 0 for an MP3. */
+  startSecs: number;
 }
 
 export interface SilenceOptions {

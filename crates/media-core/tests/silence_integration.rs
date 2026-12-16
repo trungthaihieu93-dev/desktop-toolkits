@@ -6,7 +6,8 @@
 mod support;
 
 use media_core::{
-    CancellationToken, MediaError, SilenceOptions, detect_silence, markers_from_silence, probe,
+    AudioInput, CancellationToken, MediaError, SilenceOptions, detect_silence,
+    markers_from_silence, probe,
 };
 use support::{ffmpeg, fixture};
 
@@ -19,6 +20,7 @@ async fn suggests_one_marker_inside_each_gap_between_tracks() {
     let spans = detect_silence(
         &ff,
         &path,
+        &AudioInput::mp3(),
         SilenceOptions::default(),
         info.duration_secs,
         &cancel,
@@ -40,6 +42,7 @@ async fn silence_at_the_start_and_end_gives_no_marker() {
     let spans = detect_silence(
         &ff,
         &path,
+        &AudioInput::mp3(),
         SilenceOptions::default(),
         info.duration_secs,
         &cancel,
@@ -61,7 +64,7 @@ async fn a_stricter_threshold_finds_no_silence_in_noisy_audio() {
         threshold_db: -90.0,
         min_duration_secs: 1.5,
     };
-    let spans = detect_silence(&ff, &path, options, 30.0, &cancel)
+    let spans = detect_silence(&ff, &path, &AudioInput::mp3(), options, 30.0, &cancel)
         .await
         .unwrap();
     assert!(spans.is_empty(), "{spans:?}");
@@ -75,6 +78,7 @@ async fn detection_can_be_cancelled() {
     let result = detect_silence(
         &ff,
         &fixture("long-30s-mono.mp3"),
+        &AudioInput::mp3(),
         SilenceOptions::default(),
         30.0,
         &cancel,

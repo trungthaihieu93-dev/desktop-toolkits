@@ -87,7 +87,7 @@ function setup(extra: Handlers = {}) {
   const calls = mockTauri({
     "plugin:dialog|open": () => concert.path,
     probe_audio: () => concert,
-    compute_peaks: () => ({ peaks: [0.2, 0.8, 0.4], secondsPerPeak: 1 }),
+    compute_peaks: () => ({ peaks: [0.2, 0.8, 0.4], secondsPerPeak: 1, startSecs: 0 }),
     build_split_plan: (args) => planFor((args.request as { markers: number[] }).markers),
     cancel_job: () => null,
     ...extra,

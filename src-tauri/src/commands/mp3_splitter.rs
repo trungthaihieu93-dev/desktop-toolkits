@@ -6,8 +6,8 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 
 use media_core::{
-    AudioInfo, CancellationToken, Ffmpeg, Peaks, SilenceOptions, SilenceSpan, SplitPlan,
-    SplitProgress, SplitStatus, build_plan, compute_peaks as media_peaks,
+    AudioInfo, AudioInput, CancellationToken, Ffmpeg, Peaks, SilenceOptions, SilenceSpan,
+    SplitPlan, SplitProgress, SplitStatus, build_plan, compute_peaks as media_peaks,
     detect_silence as media_silence, equal_part_markers, execute_split as media_execute,
     interval_markers, markers_from_silence, probe,
 };
@@ -143,6 +143,7 @@ pub async fn compute_peaks(
     Ok(media_peaks(
         &ff,
         &path,
+        &AudioInput::mp3(),
         info.duration_secs,
         peak_count as usize,
         &job.token,
@@ -174,7 +175,15 @@ pub async fn detect_silence(
     let path = existing_file(&path)?;
     let ff = engine.ffmpeg().await?;
     let info = cache.info(&ff, &path).await?;
-    let spans = media_silence(&ff, &path, options, info.duration_secs, &job.token).await?;
+    let spans = media_silence(
+        &ff,
+        &path,
+        &AudioInput::mp3(),
+        options,
+        info.duration_secs,
+        &job.token,
+    )
+    .await?;
     let markers = markers_from_silence(&spans, info.duration_secs, info.frame_duration_secs());
     Ok(SilenceResult { spans, markers })
 }

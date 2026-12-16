@@ -86,7 +86,7 @@ describe("file lifecycle", () => {
       [
         { type: "fileLoading", session: 2, path: "C:\\b.mp3" },
         { type: "fileLoaded", session: 1, info: { ...info, path: "C:\\stale.mp3" } },
-        { type: "peaksLoaded", session: 1, peaks: { peaks: [1], secondsPerPeak: 1 } },
+        { type: "peaksLoaded", session: 1, peaks: { peaks: [1], secondsPerPeak: 1, startSecs: 0 } },
       ],
       loaded(),
     );

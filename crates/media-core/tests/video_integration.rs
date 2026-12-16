@@ -9,8 +9,8 @@ mod support;
 use std::path::Path;
 
 use media_core::{
-    Availability, CancellationToken, Container, MediaError, StillKind, frame_jpeg, frame_table,
-    probe_encoders, probe_media,
+    AudioInput, Availability, CancellationToken, Container, MediaError, SilenceOptions, StillKind,
+    compute_peaks, detect_silence, frame_jpeg, frame_table, probe_encoders, probe_media,
 };
 use support::{make_media, video_ffmpeg};
 
@@ -259,4 +259,80 @@ async fn finds_which_operating_system_encoders_work() {
         }
     }
     eprintln!("{support:?}");
+}
+
+/// A 6-second video whose tone stops between 2 and 4 seconds.
+fn video_with_a_gap(ff: &media_core::Ffmpeg, dir: &Path) -> std::path::PathBuf {
+    let path = dir.join("gap.mkv");
+    let graph = "testsrc2=s=160x120:r=25:d=6[v];sine=f=440:d=6,volume='if(between(t,2,4),0,1)':eval=frame[a]";
+    make_media(
+        ff,
+        &[
+            "-filter_complex",
+            graph,
+            "-map",
+            "[v]",
+            "-map",
+            "[a]",
+            "-g",
+            "25",
+            "-c:v",
+            "libvpx-vp9",
+            "-deadline",
+            "realtime",
+            "-cpu-used",
+            "8",
+            "-c:a",
+            "libopus",
+            path.to_str().unwrap(),
+        ],
+    );
+    path
+}
+
+#[tokio::test]
+async fn finds_silence_in_a_videos_audio() {
+    let Some(ff) = video_ffmpeg() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let path = video_with_a_gap(&ff, dir.path());
+    let spans = detect_silence(
+        &ff,
+        &path,
+        &AudioInput::stream("matroska", 1),
+        SilenceOptions::default(),
+        6.0,
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(spans.len(), 1, "{spans:?}");
+    assert!((spans[0].start_secs - 2.0).abs() < 0.1, "{spans:?}");
+    assert!((spans[0].end_secs - 4.0).abs() < 0.1, "{spans:?}");
+}
+
+#[tokio::test]
+async fn peaks_of_a_videos_audio_know_where_the_audio_starts() {
+    let Some(ff) = video_ffmpeg() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let cancel = CancellationToken::new();
+    let on_time = video_with_a_gap(&ff, dir.path());
+    let peaks = compute_peaks(
+        &ff,
+        &on_time,
+        &AudioInput::stream("matroska", 1),
+        6.0,
+        60,
+        &cancel,
+    )
+    .await
+    .unwrap();
+    assert!(peaks.start_secs.abs() < 0.05, "{}", peaks.start_secs);
+    // The tone (FFmpeg's sine source plays at 1/8 of full scale), silence from 2 to 4 seconds,
+    // then the tone again.
+    let at = |secs: f64| peaks.peaks[((secs - peaks.start_secs) / peaks.seconds_per_peak) as usize];
+    assert!(
+        at(1.0) > 0.1 && at(3.0) < 0.01 && at(5.0) > 0.1,
+        "{:?}",
+        peaks.peaks
+    );
 }

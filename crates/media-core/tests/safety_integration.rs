@@ -10,7 +10,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use media_core::{
-    CancellationToken, MediaError, SplitStage, SplitStatus, build_plan, compute_peaks,
+    AudioInput, CancellationToken, MediaError, SplitStage, SplitStatus, build_plan, compute_peaks,
     equal_part_markers, execute_split, probe,
 };
 use support::long_fixture::repeat_frames;
@@ -254,7 +254,8 @@ async fn dropping_a_running_operation_leaves_no_ffmpeg_process() {
 
     // Boxed so that `drop` really drops the future (a stack-pinned future lives to scope end).
     let token = CancellationToken::new();
-    let mut running = Box::pin(compute_peaks(&ff, &long, 7_200.0, 4_000, &token));
+    let mp3 = AudioInput::mp3();
+    let mut running = Box::pin(compute_peaks(&ff, &long, &mp3, 7_200.0, 4_000, &token));
     let seen = tokio::select! {
         result = running.as_mut() => panic!("peaks finished before the check: {result:?}"),
         seen = wait_for(|| ffmpeg_command_lines().contains(&marker), Duration::from_secs(10)) => seen,

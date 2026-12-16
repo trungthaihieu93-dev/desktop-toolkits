@@ -11,7 +11,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use media_core::{CancellationToken, compute_peaks, peaks::PEAK_SAMPLE_RATE, probe};
+use media_core::{AudioInput, CancellationToken, compute_peaks, peaks::PEAK_SAMPLE_RATE, probe};
 use support::long_fixture::repeat_frames;
 use support::{ffmpeg, fixture};
 
@@ -57,9 +57,16 @@ async fn peaks_for_a_two_hour_file_use_constant_memory() {
     let baseline = CURRENT.load(Ordering::Relaxed);
     PEAK.store(baseline, Ordering::Relaxed);
     let started = Instant::now();
-    let peaks = compute_peaks(&ff, &long, info.duration_secs, 4_000, &cancel)
-        .await
-        .unwrap();
+    let peaks = compute_peaks(
+        &ff,
+        &long,
+        &AudioInput::mp3(),
+        info.duration_secs,
+        4_000,
+        &cancel,
+    )
+    .await
+    .unwrap();
     let grew = PEAK.load(Ordering::Relaxed).saturating_sub(baseline);
     eprintln!(
         "peaks for {:.0} s of audio in {:.1?}; peak allocation growth {} KiB (decoded audio would be {} KiB)",

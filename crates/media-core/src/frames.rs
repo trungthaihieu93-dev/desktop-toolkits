@@ -9,6 +9,7 @@ use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
+use crate::audio_input::AudioInput;
 use crate::error::{MediaError, Result};
 use crate::ffmpeg::parse::{FramecrcLine, framecrc_line, parse_ratio};
 use crate::ffmpeg::{Ffmpeg, StdinMode, run_lines};
@@ -211,6 +212,48 @@ pub async fn frame_table(
         return Err(out.failure());
     }
     builder.finish()
+}
+
+/// Time of the first shown packet of the audio `input`, in FFmpeg's seek coordinates.
+pub(crate) async fn first_packet_secs(
+    ff: &Ffmpeg,
+    path: &Path,
+    input: &AudioInput,
+    cancel: &CancellationToken,
+) -> Result<f64> {
+    let mut args: Vec<std::ffi::OsString> = ["-hide_banner", "-nostdin", "-nostats"]
+        .map(Into::into)
+        .to_vec();
+    args.extend(input.input_args(path));
+    args.extend(input.map_args());
+    args.extend(["-c", "copy", "-t", "1", "-f", "framecrc", "-"].map(Into::into));
+    let mut timebase = None;
+    let mut first = None;
+    let out = run_lines(
+        ff,
+        &args,
+        cancel,
+        StdinMode::Null,
+        |line| match framecrc_line(line) {
+            FramecrcLine::Header {
+                key: "tb",
+                stream: Some(0),
+                value,
+            } => timebase = parse_ratio(value),
+            FramecrcLine::Packet(p) if p.stream == 0 && !p.is_discarded() && first.is_none() => {
+                first = Some(p.pts);
+            }
+            _ => {}
+        },
+    )
+    .await?;
+    if !out.status.success() {
+        return Err(out.failure());
+    }
+    match (timebase, first) {
+        (Some((num, den)), Some(pts)) => Ok(pts as f64 * num as f64 / den as f64),
+        _ => Ok(0.0),
+    }
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
+use crate::audio_input::AudioInput;
 use crate::error::{MediaError, Result};
 use crate::ffmpeg::{Ffmpeg, StdinMode, run_lines};
 
@@ -49,10 +50,12 @@ pub struct SilenceSpan {
     pub end_secs: f64,
 }
 
-/// Finds silent spans in a file of `duration_secs`.
+/// Finds silent spans in the audio `input` of a file of `duration_secs`. Times are in FFmpeg's
+/// seek coordinates, the same as a video's frame table.
 pub async fn detect_silence(
     ff: &Ffmpeg,
     path: &Path,
+    input: &AudioInput,
     options: SilenceOptions,
     duration_secs: f64,
     cancel: &CancellationToken,
@@ -65,31 +68,20 @@ pub async fn detect_silence(
         "silencedetect=noise={}dB:duration={}",
         options.threshold_db, options.min_duration_secs
     );
-    let out = run_lines(
-        ff,
-        [
-            "-hide_banner".as_ref(),
-            "-nostdin".as_ref(),
-            "-nostats".as_ref(),
-            "-loglevel".as_ref(),
-            "info".as_ref(),
-            "-f".as_ref(),
-            "mp3".as_ref(),
-            "-i".as_ref(),
-            path.as_os_str(),
-            "-map".as_ref(),
-            "0:a:0".as_ref(),
-            "-af".as_ref(),
-            filter.as_ref(),
-            "-f".as_ref(),
-            "null".as_ref(),
-            "-".as_ref(),
-        ],
-        cancel,
-        StdinMode::Null,
-        |_| {},
-    )
-    .await?;
+    let mut args: Vec<std::ffi::OsString> =
+        ["-hide_banner", "-nostdin", "-nostats", "-loglevel", "info"]
+            .map(Into::into)
+            .to_vec();
+    args.extend(input.input_args(path));
+    args.extend(input.map_args());
+    args.extend([
+        "-af".into(),
+        filter.into(),
+        "-f".into(),
+        "null".into(),
+        "-".into(),
+    ]);
+    let out = run_lines(ff, &args, cancel, StdinMode::Null, |_| {}).await?;
     if !out.status.success() {
         return Err(out.failure());
     }
