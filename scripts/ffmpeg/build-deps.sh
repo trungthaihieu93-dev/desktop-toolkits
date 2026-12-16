@@ -28,7 +28,7 @@ sha256() {
 
 # fetch <url> <expected-sha256> <file>: download and verify, or fail.
 fetch() {
-  curl -sSfL --retry 3 -o "$3" "$1"
+  curl -sSfL --retry 5 --retry-all-errors --retry-delay 2 -o "$3" "$1"
   local actual
   actual="$(sha256 "$3")"
   if [ "$actual" != "$2" ]; then
