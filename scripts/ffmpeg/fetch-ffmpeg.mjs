@@ -1,16 +1,21 @@
 #!/usr/bin/env node
-// Puts the bundled FFmpeg sidecar for one target at src-tauri/binaries/dtk-ffmpeg-<triple>[.exe],
-// verified against scripts/ffmpeg/checksums.sha256.
+// Puts the bundled FFmpeg sidecars for one target in src-tauri/binaries/, each verified against its
+// checksums file:
+//   audio: dtk-ffmpeg-<triple>[.exe], scripts/ffmpeg/checksums.sha256, release ffmpeg-<v>-<rev>
+//   video: dtk-ffmpeg-video-<triple>[.exe], scripts/ffmpeg/checksums-video.sha256,
+//          release ffmpeg-video-<v>-<rev>
 //
 // Usage:
-//   node scripts/ffmpeg/fetch-ffmpeg.mjs [--target <triple>]
-//       Download from the GitHub release named in ffmpeg-version.conf and verify the checksum.
-//   node scripts/ffmpeg/fetch-ffmpeg.mjs --source-dir <dir> [--target <triple>]
-//       Copy <dir>/dtk-ffmpeg-<triple>[.exe] instead of downloading; still verified.
-//   node scripts/ffmpeg/fetch-ffmpeg.mjs --from-file <path> [--target <triple>]
+//   node scripts/ffmpeg/fetch-ffmpeg.mjs [--sidecar audio|video|all] [--target <triple>]
+//       Download from the GitHub releases named in ffmpeg-version.conf and verify the checksums.
+//       "all" (the default) fetches both. It skips the video sidecar, with a notice, only while
+//       checksums-video.sha256 does not exist, that is, before its first release.
+//   node scripts/ffmpeg/fetch-ffmpeg.mjs --source-dir <dir> [--sidecar ...] [--target <triple>]
+//       Copy from <dir> instead of downloading; still verified.
+//   node scripts/ffmpeg/fetch-ffmpeg.mjs --from-file <path> --sidecar audio|video [--target <triple>]
 //       Development only: copy any local FFmpeg without verification. Refused in CI. Such a binary
 //       (often a GPL build) must never be shipped.
-// Options: --checksums <file> (default scripts/ffmpeg/checksums.sha256), --out-dir <dir>.
+// Options: --checksums <file> (overrides the sidecar's checksums file), --out-dir <dir>.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -83,11 +88,45 @@ function install(bytes, dest) {
   renameSync(temp, dest);
 }
 
+const SIDECARS = {
+  audio: {
+    prefix: "dtk-ffmpeg",
+    checksums: "checksums.sha256",
+    tag: (conf) => `ffmpeg-${conf.FFMPEG_VERSION}-${conf.FFMPEG_REVISION}`,
+  },
+  video: {
+    prefix: "dtk-ffmpeg-video",
+    checksums: "checksums-video.sha256",
+    tag: (conf) => `ffmpeg-video-${conf.FFMPEG_VERSION}-${conf.FFMPEG_VIDEO_REVISION}`,
+  },
+};
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const conf = readConf(join(here, "ffmpeg-version.conf"));
   const target = args.target ?? hostTriple();
-  const name = `dtk-ffmpeg-${target}${target.includes("windows") ? ".exe" : ""}`;
+  const choice = args.sidecar ?? "all";
+  if (choice !== "all" && !SIDECARS[choice]) {
+    throw new Error(`unknown sidecar ${choice} (expected audio, video or all)`);
+  }
+  if (args["from-file"] && choice === "all") {
+    throw new Error("--from-file needs --sidecar audio or --sidecar video");
+  }
+  for (const kind of choice === "all" ? ["audio", "video"] : [choice]) {
+    const sidecar = SIDECARS[kind];
+    const checksums = resolve(args.checksums ?? join(here, sidecar.checksums));
+    if (choice === "all" && kind === "video" && !args.checksums && !existsSync(checksums)) {
+      console.log(
+        `skipped the video sidecar: ${sidecar.checksums} does not exist yet (no release published)`,
+      );
+      continue;
+    }
+    await fetchSidecar(args, conf, target, sidecar, checksums);
+  }
+}
+
+async function fetchSidecar(args, conf, target, sidecar, checksums) {
+  const name = `${sidecar.prefix}-${target}${target.includes("windows") ? ".exe" : ""}`;
   const dest = join(resolve(args["out-dir"] ?? join(root, "src-tauri/binaries")), name);
 
   if (args["from-file"]) {
@@ -102,11 +141,11 @@ async function main() {
     return;
   }
 
-  const sums = readChecksums(resolve(args.checksums ?? join(here, "checksums.sha256")));
+  const sums = readChecksums(checksums);
   const expected = sums.get(name);
   if (!expected) {
     throw new Error(
-      `no checksum for ${name} in checksums.sha256. Run the ffmpeg-build workflow and commit its checksums.`,
+      `no checksum for ${name} in ${checksums}. Run the ffmpeg-build workflow and commit its checksums.`,
     );
   }
   if (existsSync(dest) && sha256(readFileSync(dest)) === expected) {
@@ -121,7 +160,7 @@ async function main() {
     const repo = conf.FFMPEG_RELEASE_REPOSITORY;
     if (!repo)
       throw new Error("FFMPEG_RELEASE_REPOSITORY is not set in scripts/ffmpeg/ffmpeg-version.conf");
-    const tag = `ffmpeg-${conf.FFMPEG_VERSION}-${conf.FFMPEG_REVISION}`;
+    const tag = sidecar.tag(conf);
     bytes = await download(`https://github.com/${repo}/releases/download/${tag}/${name}`);
   }
   const actual = sha256(bytes);

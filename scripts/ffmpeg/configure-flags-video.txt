@@ -1,0 +1,41 @@
+# FFmpeg ./configure flags for the video sidecar (dtk-ffmpeg-video), used by the video splitter and
+# the media converter. Licence: LGPL 2.1 or later (no --enable-gpl, --enable-nonfree or
+# --enable-version3). External libraries, built from pinned source by build-deps.sh: libvpx (VP9
+# encoding), SVT-AV1 (AV1 encoding), dav1d (AV1 decoding), libopus and LAME, all BSD or LGPL, plus
+# zlib. Operating-system encoders are added per target by build-ffmpeg.sh: Media Foundation on
+# Windows, VideoToolbox on macOS, VAAPI on Linux.
+# Shipped with every release for licence compliance. One flag per line; lines starting with # are
+# comments. Use configure's component names (./configure --list-muxers and so on): configure
+# ignores unknown names silently, and build-ffmpeg.sh checks every name against its lists.
+--disable-everything
+--disable-autodetect
+--disable-network
+--disable-doc
+--disable-debug
+--disable-ffplay
+--disable-ffprobe
+--disable-avdevice
+--enable-static
+--disable-shared
+--enable-small
+--enable-zlib
+--enable-libvpx
+--enable-libsvtav1
+--enable-libdav1d
+--enable-libopus
+--enable-libmp3lame
+--enable-protocol=file,pipe
+# Inputs: mov covers MP4, M4A and MOV; matroska covers MKV and WebM; ogg covers Ogg and Opus files.
+--enable-demuxer=mov,matroska,avi,mpegts,wav,flac,ogg,mp3,aac,nut
+# Outputs. Lossless cuts keep the source container, so TS and AVI are muxers too. ipod is the M4A
+# muxer. image2pipe streams preview JPEGs; framecrc lists packets; ffmetadata reads tags safely.
+--enable-muxer=mp4,mov,ipod,webm,matroska,mpegts,avi,mp3,wav,flac,ogg,opus,null,nut,segment,framecrc,ffmetadata,pcm_s16le,image2pipe
+# Parsers give packet flags (keyframes) for transport streams and raw inputs.
+--enable-parser=h264,hevc,vp8,vp9,av1,mpeg4video,mpegvideo,aac,mpegaudio,opus,vorbis,flac,ac3,mjpeg,png
+# libdav1d, not the native av1 decoder, which needs a hardware accelerator. mpeg2video and mp2 are
+# for broadcast transport streams.
+--enable-decoder=h264,hevc,vp8,vp9,libdav1d,mpeg4,mpeg2video,aac,mp3float,mp3,mp2float,mp2,opus,vorbis,flac,ac3,eac3,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_f32le,pcm_u8,mjpeg,png
+# wrapped_avframe lets decoded video go to the null muxer, for checks that decode without writing.
+--enable-encoder=libvpx_vp9,libsvtav1,libopus,aac,flac,pcm_s16le,pcm_s24le,libmp3lame,mjpeg,wrapped_avframe
+# color is for the encoder probe; testsrc2 and sine make test fixtures.
+--enable-filter=scale,format,fps,aresample,aformat,anull,null,trim,atrim,setpts,asetpts,color,testsrc2,sine,silencedetect

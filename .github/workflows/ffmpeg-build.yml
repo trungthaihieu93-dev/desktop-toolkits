@@ -1,21 +1,61 @@
 name: FFmpeg sidecar
 
-# Builds the bundled FFmpeg for every release target from the pinned, signature-verified source,
-# smoke-tests each binary on a clean runner, and publishes them to the release
-# ffmpeg-<version>-<revision> named in scripts/ffmpeg/ffmpeg-version.conf. A published release is
-# never replaced: rebuilding means raising FFMPEG_REVISION.
+# Builds a bundled FFmpeg sidecar for every release target from the pinned, verified sources,
+# smoke-tests each binary on a clean runner, and on a release tag publishes the binaries.
+#
+# Two sidecars, chosen by the tag prefix (or the "variant" input of a manual run):
+#   ffmpeg-<version>-<revision>        audio sidecar dtk-ffmpeg (FFMPEG_REVISION)
+#   ffmpeg-video-<version>-<revision>  video sidecar dtk-ffmpeg-video (FFMPEG_VIDEO_REVISION)
+# Manual runs only build and test; they never publish. A published release is never replaced:
+# rebuilding means raising the sidecar's revision in scripts/ffmpeg/ffmpeg-version.conf.
 
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: Which sidecar to build and test (nothing is published)
+        type: choice
+        options: [audio, video]
+        default: video
   push:
-    tags: ["ffmpeg-*"]
+    tags: ["ffmpeg-9.*", "ffmpeg-video-*"]
 
 permissions:
   contents: read
 
 jobs:
+  variant:
+    name: variant
+    runs-on: ubuntu-22.04
+    outputs:
+      variant: ${{ steps.pick.outputs.variant }}
+      name: ${{ steps.pick.outputs.name }}
+    steps:
+      - id: pick
+        env:
+          INPUT_VARIANT: ${{ inputs.variant }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            case "$GITHUB_REF_NAME" in
+              ffmpeg-video-*) variant=video ;;
+              ffmpeg-*) variant=audio ;;
+              *) echo "unexpected tag $GITHUB_REF_NAME" >&2; exit 1 ;;
+            esac
+          else
+            variant="${INPUT_VARIANT:-video}"
+          fi
+          case "$variant" in
+            audio) name=dtk-ffmpeg ;;
+            video) name=dtk-ffmpeg-video ;;
+            *) echo "unknown variant $variant" >&2; exit 1 ;;
+          esac
+          echo "variant=$variant" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Building the $variant sidecar ($name)"
+
   build:
     name: build (${{ matrix.target }})
+    needs: variant
     strategy:
       fail-fast: false
       matrix:
@@ -23,10 +63,13 @@ jobs:
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
           - { target: aarch64-apple-darwin, os: macos-latest }
-          - { target: x86_64-apple-darwin, os: macos-latest }
+          # Built natively on Intel, so the video sidecar's libraries need no cross-compiling.
+          - { target: x86_64-apple-darwin, os: macos-15-intel }
           - { target: x86_64-pc-windows-msvc, os: windows-latest, msystem: MINGW64 }
           - { target: aarch64-pc-windows-msvc, os: windows-11-arm, msystem: CLANGARM64 }
     runs-on: ${{ matrix.os }}
+    env:
+      VARIANT: ${{ needs.variant.outputs.variant }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -34,11 +77,12 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config nasm gnupg xz-utils curl zlib1g-dev
+          sudo apt-get install -y build-essential pkg-config nasm gnupg xz-utils curl zlib1g-dev \
+            cmake meson ninja-build libva-dev
 
       - name: Install build tools (macOS)
         if: runner.os == 'macOS'
-        run: brew install nasm
+        run: brew install nasm meson ninja
 
       - name: Install build tools (Windows)
         if: runner.os == 'Windows'
@@ -47,31 +91,58 @@ jobs:
           msystem: ${{ matrix.msystem }}
           update: true
           install: make diffutils tar xz gnupg curl
-          pacboy: toolchain:p pkgconf:p zlib:p
+          pacboy: toolchain:p pkgconf:p zlib:p cmake:p ninja:p meson:p
 
       - name: Install nasm (Windows x64)
         if: matrix.msystem == 'MINGW64'
         shell: msys2 {0}
         run: pacman -S --noconfirm --needed mingw-w64-x86_64-nasm
 
+      # The libraries are cached between manual runs only. A release always builds them from the
+      # verified sources, so a stale or poisoned cache can never reach a published binary.
+      - name: Cache key for the video libraries
+        if: env.VARIANT == 'video'
+        id: deps-key
+        shell: bash
+        run: |
+          compiler="$( (cc --version 2>/dev/null || clang --version 2>/dev/null || echo none) | head -1)"
+          echo "key=ffmpeg-deps-${{ matrix.target }}-${ImageOS:-local}-${ImageVersion:-0}-$(echo "$compiler" | sha256sum | cut -c1-12)-${{ hashFiles('scripts/ffmpeg/ffmpeg-deps.conf', 'scripts/ffmpeg/build-deps.sh') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the video libraries
+        if: env.VARIANT == 'video' && github.ref_type != 'tag'
+        id: deps-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: deps-prefix
+          key: ${{ steps.deps-key.outputs.key }}
+
+      - name: Build the video libraries (Linux and macOS)
+        if: env.VARIANT == 'video' && runner.os != 'Windows' && steps.deps-cache.outputs.cache-hit != 'true'
+        run: bash scripts/ffmpeg/build-deps.sh "${{ matrix.target }}" deps-prefix
+
+      - name: Build the video libraries (Windows)
+        if: env.VARIANT == 'video' && runner.os == 'Windows' && steps.deps-cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: bash scripts/ffmpeg/build-deps.sh "${{ matrix.target }}" deps-prefix
+
       - name: Build (Linux and macOS)
         if: runner.os != 'Windows'
-        run: bash scripts/ffmpeg/build-ffmpeg.sh "${{ matrix.target }}" dist-ffmpeg
+        run: bash scripts/ffmpeg/build-ffmpeg.sh "${{ matrix.target }}" dist-ffmpeg "$VARIANT" deps-prefix
 
       - name: Build (Windows)
         if: runner.os == 'Windows'
         shell: msys2 {0}
-        run: bash scripts/ffmpeg/build-ffmpeg.sh "${{ matrix.target }}" dist-ffmpeg
+        run: bash scripts/ffmpeg/build-ffmpeg.sh "${{ matrix.target }}" dist-ffmpeg "$VARIANT" deps-prefix
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ffmpeg-${{ matrix.target }}
+          name: ${{ needs.variant.outputs.name }}-${{ matrix.target }}
           path: dist-ffmpeg/
           if-no-files-found: error
 
   smoke:
     name: smoke (${{ matrix.target }})
-    needs: build
+    needs: [variant, build]
     strategy:
       fail-fast: false
       matrix:
@@ -86,13 +157,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       CARGO_TERM_COLOR: always
+      VARIANT: ${{ needs.variant.outputs.variant }}
+      NAME: ${{ needs.variant.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ffmpeg-${{ matrix.target }}
+          name: ${{ needs.variant.outputs.name }}-${{ matrix.target }}
           path: dist-ffmpeg
+
+      # The video sidecar needs the system's libva on Linux, as installed apps declare.
+      - name: Install libva (Linux, video)
+        if: runner.os == 'Linux' && env.VARIANT == 'video'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libva2 libva-drm2
 
       - name: Install objdump for the dependency check (Windows)
         if: runner.os == 'Windows'
@@ -105,51 +185,92 @@ jobs:
       - name: Smoke test (Linux and macOS)
         if: runner.os != 'Windows'
         run: |
-          chmod +x dist-ffmpeg/dtk-ffmpeg-*
-          bash scripts/ffmpeg/smoke-test-ffmpeg.sh "dist-ffmpeg/dtk-ffmpeg-${{ matrix.target }}"
+          chmod +x dist-ffmpeg/$NAME-*
+          bash scripts/ffmpeg/smoke-test-ffmpeg.sh "dist-ffmpeg/$NAME-${{ matrix.target }}" "$VARIANT"
 
       - name: Smoke test (Windows)
         if: runner.os == 'Windows'
         shell: msys2 {0}
-        run: bash scripts/ffmpeg/smoke-test-ffmpeg.sh "dist-ffmpeg/dtk-ffmpeg-${{ matrix.target }}.exe"
+        run: bash scripts/ffmpeg/smoke-test-ffmpeg.sh "dist-ffmpeg/$NAME-${{ matrix.target }}.exe" "$VARIANT"
 
+      # media-core's tests run against the binary just built. The other sidecar comes from its
+      # published release, so both are present.
       - name: Run the media-core tests against the binary
         shell: bash
         run: |
           rustup toolchain install
           ext=""; case "${{ matrix.target }}" in *windows*) ext=".exe" ;; esac
-          export MEDIA_CORE_FFMPEG="$GITHUB_WORKSPACE/dist-ffmpeg/dtk-ffmpeg-${{ matrix.target }}$ext"
+          built="$GITHUB_WORKSPACE/dist-ffmpeg/$NAME-${{ matrix.target }}$ext"
+          if [ "$VARIANT" = video ]; then
+            node scripts/ffmpeg/fetch-ffmpeg.mjs --sidecar audio
+            export MEDIA_CORE_FFMPEG="$GITHUB_WORKSPACE/src-tauri/binaries/dtk-ffmpeg-${{ matrix.target }}$ext"
+            export MEDIA_CORE_FFMPEG_VIDEO="$built"
+          else
+            export MEDIA_CORE_FFMPEG="$built"
+            if node scripts/ffmpeg/fetch-ffmpeg.mjs --sidecar video; then
+              export MEDIA_CORE_FFMPEG_VIDEO="$GITHUB_WORKSPACE/src-tauri/binaries/dtk-ffmpeg-video-${{ matrix.target }}$ext"
+            fi
+          fi
           cargo test -p media-core
 
   publish:
     name: publish
-    needs: smoke
+    needs: [variant, smoke]
+    # Only a pushed release tag publishes, and only after a reviewer approves the environment.
+    if: github.ref_type == 'tag'
+    environment: ffmpeg-release
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+    env:
+      VARIANT: ${{ needs.variant.outputs.variant }}
+      NAME: ${{ needs.variant.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: ffmpeg-*
+          pattern: ${{ needs.variant.outputs.name }}-*-*
           path: dist
           merge-multiple: true
 
       - name: Assemble the release
         run: |
           source scripts/ffmpeg/ffmpeg-version.conf
-          tag="ffmpeg-$FFMPEG_VERSION-$FFMPEG_REVISION"
-          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "$tag" ]; then
-            echo "Tag ${GITHUB_REF_NAME} does not match $tag from ffmpeg-version.conf" >&2
+          if [ "$VARIANT" = video ]; then
+            tag="ffmpeg-video-$FFMPEG_VERSION-$FFMPEG_VIDEO_REVISION"
+            flags=scripts/ffmpeg/configure-flags-video.txt
+            binaries="$NAME-*"
+          else
+            tag="ffmpeg-$FFMPEG_VERSION-$FFMPEG_REVISION"
+            flags=scripts/ffmpeg/configure-flags.txt
+            # The audio sidecar's files start with the target triple after the name.
+            binaries="$NAME-x86_64-* $NAME-aarch64-*"
+          fi
+          if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match $tag from ffmpeg-version.conf" >&2
             exit 1
           fi
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
-          # The exact source the binaries were built from, as FFmpeg's licence checklist requires.
+          # The exact sources the binaries were built from, as the LGPL requires.
           curl -sSfL -o "dist/ffmpeg-$FFMPEG_VERSION.tar.xz" "$FFMPEG_SOURCE_URL"
           echo "$FFMPEG_SOURCE_SHA256  dist/ffmpeg-$FFMPEG_VERSION.tar.xz" | sha256sum -c -
-          cp scripts/ffmpeg/configure-flags.txt scripts/ffmpeg/build-ffmpeg.sh dist/
-          (cd dist && sha256sum dtk-ffmpeg-* > checksums.sha256)
+          cp "$flags" scripts/ffmpeg/build-ffmpeg.sh dist/
+          if [ "$VARIANT" = video ]; then
+            bash scripts/ffmpeg/build-deps.sh --fetch-only dist
+            cp scripts/ffmpeg/build-deps.sh scripts/ffmpeg/ffmpeg-deps.conf dist/
+            # Each library's licence and patent files, for the notices the app ships.
+            for archive in dist/libvpx-*.tar.gz dist/SVT-AV1-*.tar.gz dist/dav1d-*.tar.xz \
+              dist/opus-*.tar.gz dist/lame-*.tar.gz; do
+              lib="$(basename "$archive" | sed -E 's/-v?[0-9][0-9.]*\.tar\.(gz|xz)$//')"
+              mkdir -p "work-$lib"
+              tar -xf "$archive" -C "work-$lib" --strip-components=1
+              for file in COPYING LICENSE LICENSE.md PATENTS PATENTS.md; do
+                if [ -f "work-$lib/$file" ]; then cp "work-$lib/$file" "dist/$lib-$file.txt"; fi
+              done
+            done
+          fi
+          (cd dist && sha256sum $binaries > checksums.sha256)
           cat dist/checksums.sha256
           test "$(wc -l < dist/checksums.sha256)" -eq 6
 
@@ -158,9 +279,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release $RELEASE_TAG already exists. Raise FFMPEG_REVISION to rebuild." >&2
+            echo "Release $RELEASE_TAG already exists. Raise the revision to rebuild." >&2
             exit 1
           fi
-          gh release create "$RELEASE_TAG" dist/* --target "$GITHUB_SHA" \
-            --title "FFmpeg sidecar $RELEASE_TAG" \
-            --notes "LGPL 2.1+ audio-only FFmpeg build for Desktop Toolkits. Source, configure flags, build script and checksums are attached. Commit checksums.sha256 to scripts/ffmpeg/."
+          if [ "$VARIANT" = video ]; then
+            notes="LGPL 2.1+ video FFmpeg build for Desktop Toolkits, with libvpx, SVT-AV1, dav1d, Opus and LAME. Sources of FFmpeg and every library, licence files, configure flags, build scripts and checksums are attached. Commit checksums.sha256 to scripts/ffmpeg/checksums-video.sha256."
+          else
+            notes="LGPL 2.1+ audio-only FFmpeg build for Desktop Toolkits. Source, configure flags, build script and checksums are attached. Commit checksums.sha256 to scripts/ffmpeg/checksums.sha256."
+          fi
+          gh release create "$RELEASE_TAG" dist/* --verify-tag \
+            --title "FFmpeg sidecar $RELEASE_TAG" --notes "$notes"

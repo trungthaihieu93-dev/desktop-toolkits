@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
-# Builds the bundled FFmpeg sidecar for one target from the pinned, signature-verified source.
+# Builds a bundled FFmpeg sidecar for one target from the pinned, signature-verified source.
 #
-# Usage: bash scripts/ffmpeg/build-ffmpeg.sh <rust-target-triple> <output-dir>
+# Usage: bash scripts/ffmpeg/build-ffmpeg.sh <rust-target-triple> <output-dir> [audio|video] [<deps-prefix>]
+#   audio (default): the MP3 splitter's sidecar, dtk-ffmpeg, from configure-flags.txt.
+#   video: the video tools' sidecar, dtk-ffmpeg-video, from configure-flags-video.txt, linked
+#     against the libraries build-deps.sh installed under <deps-prefix>, plus the target's
+#     operating-system encoders.
 # Runs on Linux, macOS, and MSYS2 (MINGW64 or CLANGARM64) on Windows. Needs: curl, gpg, tar, xz,
 # make, a C compiler, pkg-config, and nasm on x86 targets.
-# Writes: <output-dir>/dtk-ffmpeg-<triple>[.exe] and <output-dir>/build-info-<triple>.txt
+# Writes: <output-dir>/<name>-<triple>[.exe] and <output-dir>/build-info-<name>-<triple>.txt
 # Written for bash 3.2, the bash that macOS ships.
 set -euo pipefail
 
 TARGET="${1:?usage: build-ffmpeg.sh <rust-target-triple> <output-dir>}"
 OUT="${2:?usage: build-ffmpeg.sh <rust-target-triple> <output-dir>}"
+VARIANT="${3:-audio}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=/dev/null
@@ -23,6 +28,25 @@ sha256() {
     shasum -a 256 "$1" | cut -d' ' -f1
   fi
 }
+
+case "$VARIANT" in
+  audio)
+    NAME=dtk-ffmpeg
+    FLAGS_FILE="$HERE/configure-flags.txt"
+    REVISION="$FFMPEG_REVISION"
+    ;;
+  video)
+    NAME=dtk-ffmpeg-video
+    FLAGS_FILE="$HERE/configure-flags-video.txt"
+    REVISION="$FFMPEG_VIDEO_REVISION"
+    DEPS="${4:?usage: build-ffmpeg.sh <triple> <output-dir> video <deps-prefix>}"
+    DEPS="$(cd "$DEPS" && pwd)"
+    ;;
+  *)
+    echo "error: unknown variant $VARIANT (expected audio or video)" >&2
+    exit 1
+    ;;
+esac
 
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
@@ -52,11 +76,23 @@ fi
 tar -xJf "$tarball"
 cd "ffmpeg-$FFMPEG_VERSION"
 
-# 2. Configure: the shared flag list, plus what the target needs.
+# 2. Configure: the variant's flag list, plus what the target needs.
 flags=()
 while IFS= read -r flag; do
   flags+=("$flag")
-done < <(grep -vE '^[[:space:]]*(#|$)' "$HERE/configure-flags.txt")
+done < <(grep -vE '^[[:space:]]*(#|$)' "$FLAGS_FILE" | tr -d '\r')
+# The video sidecar's operating-system encoders. They are not in the flags file because each
+# exists on one system only.
+if [ "$VARIANT" = video ]; then
+  case "$TARGET" in
+    *-windows-msvc) flags+=(--enable-mediafoundation --enable-encoder=h264_mf,hevc_mf) ;;
+    *-apple-darwin) flags+=(--enable-videotoolbox --enable-encoder=h264_videotoolbox,hevc_videotoolbox) ;;
+    *-linux-gnu) flags+=(--enable-vaapi --enable-encoder=h264_vaapi,hevc_vaapi --enable-filter=hwupload) ;;
+  esac
+  export PKG_CONFIG_PATH="$DEPS/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  # LAME ships no pkg-config file, so FFmpeg finds it through the prefix's folders.
+  flags+=("--extra-cflags=-I$DEPS/include" "--extra-ldflags=-L$DEPS/lib" "--pkg-config-flags=--static")
+fi
 # configure ignores component names it does not know, so check each one against its own lists.
 unknown=0
 for flag in "${flags[@]}"; do
@@ -96,7 +132,8 @@ case "$TARGET" in
     ;;
   x86_64-pc-windows-msvc | aarch64-pc-windows-msvc)
     # Link the MinGW runtime statically, so the executable needs only Windows system DLLs.
-    flags+=(--target-os=mingw32 "--extra-ldflags=-static" "--pkg-config-flags=--static")
+    flags+=(--target-os=mingw32 "--extra-ldflags=-static")
+    [ "$VARIANT" = video ] || flags+=("--pkg-config-flags=--static")
     # MSYS2's CLANGARM64 environment has clang and no gcc, configure's default compiler.
     if [ "$TARGET" = aarch64-pc-windows-msvc ]; then
       flags+=(--cc=clang)
@@ -115,18 +152,20 @@ esac
 jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 make -j"$jobs"
 strip "ffmpeg$exe" 2>/dev/null || true
-dest="$OUT/dtk-ffmpeg-$TARGET$exe"
+dest="$OUT/$NAME-$TARGET$exe"
 cp "ffmpeg$exe" "$dest"
 
 # 4. Record how it was built (also shipped with the release).
 {
   echo "target: $TARGET"
-  echo "ffmpeg: $FFMPEG_VERSION (revision $FFMPEG_REVISION)"
+  echo "sidecar: $NAME"
+  echo "ffmpeg: $FFMPEG_VERSION (revision $REVISION)"
   echo "source: $FFMPEG_SOURCE_URL"
   echo "source sha256: $FFMPEG_SOURCE_SHA256"
   echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ) on $(uname -srm)"
   echo "compiler: $(${CC:-cc} --version 2>/dev/null | head -1 || echo unknown)"
   echo "configure: ${flags[*]}"
+  [ "$VARIANT" = video ] && sed 's/^/library: /' "$DEPS/deps-versions.txt"
   echo "sha256: $(sha256 "$dest")"
-} > "$OUT/build-info-$TARGET.txt"
+} > "$OUT/build-info-$NAME-$TARGET.txt"
 echo "built $dest ($(wc -c < "$dest") bytes)"
