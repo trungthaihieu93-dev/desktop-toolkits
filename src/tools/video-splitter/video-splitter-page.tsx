@@ -40,6 +40,7 @@ import {
 } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
 import { messageFor, type ErrorMessage } from "../shared/error-messages";
+import { codecLabel, containerLabel } from "../shared/media-labels";
 import { ModePanel } from "../shared/mode-panel";
 import { OutputSettings } from "../shared/output-settings";
 import { SegmentList, type SegmentRow } from "../shared/segment-list";
@@ -51,7 +52,7 @@ import {
 } from "../shared/split-dialogs";
 import type { Mode } from "../shared/split-types";
 import { maxZoom, peakCountFor, type MediaWaveformHandle } from "../shared/waveform-adapter";
-import { codecLabel, containerLabel, CutModePanel } from "./cut-mode-panel";
+import { CutModePanel } from "./cut-mode-panel";
 import { markerStep, shortcutFor, stepFrom, type Step } from "./frame-navigation";
 import {
   endSecs,

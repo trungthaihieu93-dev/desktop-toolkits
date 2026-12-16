@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
-import { codecLabel, containerLabel, CutModePanel } from "./cut-mode-panel";
+import { CutModePanel } from "./cut-mode-panel";
 
 type Props = ComponentProps<typeof CutModePanel>;
 
@@ -127,13 +127,5 @@ describe("cut mode panel", () => {
     expect(
       screen.getByText(/as WebM \(VP9 video, Opus audio\).*Names end in \.webm\./),
     ).toBeInTheDocument();
-  });
-
-  it("labels codecs and containers as the design does", () => {
-    expect(codecLabel("mpeg2video")).toBe("MPEG-2");
-    expect(codecLabel("pcm_s16le")).toBe("PCM");
-    expect(codecLabel("theora")).toBe("THEORA");
-    expect(containerLabel("webm")).toBe("WebM");
-    expect(containerLabel("ts")).toBe("TS");
   });
 });
