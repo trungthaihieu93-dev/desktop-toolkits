@@ -146,12 +146,15 @@ meson setup "$WORK/build-dav1d" "$src" --prefix="$PREFIX" --libdir=lib --buildty
 ninja -C "$WORK/build-dav1d"
 ninja -C "$WORK/build-dav1d" install
 
-# Opus.
+# Opus. On Windows on Arm, Opus cannot detect CPU features at run time, so it uses the Arm code
+# every Windows on Arm CPU supports (--disable-rtcd).
 src="$(unpack opus)"
+opus_extra=""
+if [ "$TARGET" = aarch64-pc-windows-msvc ]; then opus_extra="--disable-rtcd"; fi
 (
   cd "$src"
   ./configure --prefix="$PREFIX" --enable-static --disable-shared --with-pic \
-    --disable-doc --disable-extra-programs
+    --disable-doc --disable-extra-programs $opus_extra
   make -j"$jobs"
   make install
 )
@@ -159,10 +162,12 @@ src="$(unpack opus)"
 # LAME: the encoder library only, since FFmpeg decodes MP3 itself; without --disable-decoder,
 # LAME's configure requires libmpg123. LAME ships no pkg-config file; build-ffmpeg.sh passes the
 # prefix's include and lib folders instead.
+# Newer compilers default to C23 and reject an old pointer mismatch in LAME's tag code, which the
+# encoder library never runs; build it as C17 and keep that check a warning.
 src="$(unpack lame)"
 (
   cd "$src"
-  ./configure --prefix="$PREFIX" --enable-static --disable-shared --with-pic \
+  CFLAGS="$CFLAGS -std=gnu17 -Wno-error=incompatible-pointer-types" ./configure --prefix="$PREFIX" --enable-static --disable-shared --with-pic \
     --disable-frontend --disable-gtktest --disable-decoder
   make -j"$jobs"
   make install
