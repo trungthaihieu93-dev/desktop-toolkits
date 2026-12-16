@@ -161,10 +161,11 @@ The workflow skills it generated live in `.agents/skills/` and `.claude/skills/`
 ## Media tests and FFmpeg
 
 `crates/media-core` drives an FFmpeg executable whose path its caller supplies. Its integration
-tests read the path from `MEDIA_CORE_FFMPEG`:
+tests, and the app crate's command tests, read the audio engine's path from `MEDIA_CORE_FFMPEG`
+and the video engine's from `MEDIA_CORE_FFMPEG_VIDEO`:
 
 ```bash
-MEDIA_CORE_FFMPEG=/path/to/ffmpeg cargo test -p media-core
+MEDIA_CORE_FFMPEG=/path/to/ffmpeg MEDIA_CORE_FFMPEG_VIDEO=/path/to/ffmpeg cargo test --workspace
 ```
 
 Without the variable the integration tests are skipped locally; when `CI` is set they fail

@@ -14,7 +14,7 @@ How Desktop Toolkits is put together. The rules behind these choices are in
 └──────────────────────────────┬───────────────────────────────────┘
                                │ Tauri commands, progress channels
 ┌──────────────────────────────┴──────── src-tauri (app crate) ────┐
-│ engine.rs       finds and checks the bundled FFmpeg               │
+│ engine.rs       finds and checks each bundled FFmpeg on its own   │
 │ jobs.rs         cancellable jobs with frontend-created ids        │
 │ error.rs        AppError { code, message, detail }                │
 │ commands/       thin commands: validate, call media-core, map     │
@@ -22,45 +22,101 @@ How Desktop Toolkits is put together. The rules behind these choices are in
                                │ Rust calls
 ┌──────────────────────────────┴──────── crates/media-core ─────────┐
 │ probe, peaks, silence, markers, naming, split_plan, split_exec    │
+│ media_info, frames, preview, encoders, video_split_*, convert/    │
 │ ffmpeg/          spawns FFmpeg: no shell, no console, kill on drop │
 └──────────────────────────────┬───────────────────────────────────┘
-                               │ child process
-                     dtk-ffmpeg (bundled sidecar)
+                               │ child processes
+        dtk-ffmpeg (audio engine)      dtk-ffmpeg-video (video engine)
 ```
 
 - `crates/media-core` has no Tauri dependency, so all media behaviour is tested without the app.
   It never locates FFmpeg; its caller passes the path.
-- `src-tauri` resolves the sidecar next to its own executable
-  (`tauri::utils::platform::external_bin_dir()`), checks it once with `-version`, and never falls
-  back to an FFmpeg installed elsewhere.
+- There are two engines, both bundled sidecars. The audio engine (`dtk-ffmpeg`) serves the MP3
+  splitter; the video engine (`dtk-ffmpeg-video`) serves the video splitter and the media
+  converter. They are separate binaries because the video engine links VAAPI, which needs
+  `libva.so.2` at start-up on Linux, and the MP3 splitter must not depend on that.
+- `src-tauri` resolves each sidecar next to its own executable
+  (`tauri::utils::platform::external_bin_dir()`) and never falls back to an FFmpeg installed
+  elsewhere. Each engine is checked on its own, once, with `-version` and a 10-second limit
+  (`engine.rs`), so a slow or broken video engine never delays or disables the audio engine.
+  An engine that cannot start because a system library is missing reports that library
+  (`missingLibrary`), and the shell says to install it rather than to reinstall the app.
+- A tool declares the engine it needs in the registry (`engine: "audio" | "video" | null`). The
+  shell blocks only tools whose engine is checking or unavailable, with the reason.
 - The frontend never spawns processes or touches the file system. File and folder choices come
   from the dialog plugin; reveal-in-folder and opening the FFmpeg source link use the opener
   plugin, limited by `src-tauri/capabilities/default.json`.
 
 ## Commands
 
-| Command            | Purpose                                                                 |
-| ------------------ | ----------------------------------------------------------------------- |
-| `engine_status`    | Whether the bundled FFmpeg runs, and its version                        |
-| `cancel_job`       | Cancel a job by id, even before it starts                               |
-| `probe_audio`      | Details of an MP3; also allows the webview to play that one file        |
-| `compute_peaks`    | Waveform peaks (job)                                                    |
-| `detect_silence`   | Silent spans and suggested markers (job)                                |
-| `generate_markers` | Interval or equal-part markers                                          |
-| `build_split_plan` | Snapped segments, output names and existing-file conflicts, for preview |
-| `execute_split`    | Split (job), streaming progress over a channel                          |
+| Command                  | Purpose                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| `engine_status`          | Whether one engine (`audio` or `video`) runs: version, or why not             |
+| `cancel_job`             | Cancel a job by id, even before it starts                                     |
+| `probe_audio`            | Details of an MP3; also allows the webview to play that one file              |
+| `probe_media`            | Details of any media file, for both video tools; also allows playback         |
+| `compute_peaks`          | Waveform peaks (job) of an MP3, or of an audio stream of probed media         |
+| `detect_silence`         | Silent spans and suggested markers (job), for an MP3 or probed media          |
+| `generate_markers`       | Interval or equal-part markers, in seconds                                    |
+| `build_split_plan`       | MP3: snapped segments, output names and existing-file conflicts, for preview  |
+| `execute_split`          | MP3: split (job), streaming progress over a channel                           |
+| `frame_table`            | Video: read every frame's time and the keyframes (job); returned once, binary |
+| `frame_jpeg`             | Video: one still frame as JPEG bytes (job), at most three at once             |
+| `build_video_split_plan` | Video: parts, keyframe shifts, output names and conflicts, for preview        |
+| `execute_video_split`    | Video: split (job), lossless or precise, with progress                        |
+| `create_preview_copy`    | Video: a 360p WebM copy to play (job); returns an opaque id and its path      |
+| `discard_preview_copy`   | Video: delete a preview copy by its id                                        |
+| `encoder_support`        | Which H.264 and HEVC operating-system encoders work here; `recheck` probes    |
+| `plan_conversion`        | Converter: output name, encoder, left-out streams, or why it cannot run       |
+| `execute_conversion`     | Converter: convert (job), with progress                                       |
 
 Arguments are camelCase in TypeScript and snake_case in Rust; Tauri converts them. Every command
 validates its arguments in Rust. `execute_split` rebuilds the plan from the markers and options it
 receives and never runs a plan sent from the webview. It replaces only existing files whose names
 the user confirmed; if any other conflict exists it writes nothing and returns the list.
 
-Probed details are cached per file while its size and modification time are unchanged, so plan
-previews do not re-read the file.
+`compute_peaks` and `detect_silence` read an MP3 through the audio engine, or, given an
+`audioStream` position, that audio stream of a file probed with `probe_media`, through the video
+engine with the probed demuxer forced. `execute_video_split` and `execute_conversion` also rebuild
+their plans in Rust. Every path and number from the webview is checked in Rust.
+
+Probed details are cached per file and tool kind while the file's size and modification time are
+unchanged, so plan previews do not re-read the file (`commands/media_cache.rs`). The least
+recently used files are evicted first, counting frame tables by size.
+
+### Frame table
+
+The frame table (every frame's time in FFmpeg's `-ss` coordinates, and the keyframes) belongs to
+Rust. The `frame_table` job stores it in the cache and sends it to the webview once, as bytes
+(`tauri::ipc::Response`): a little-endian `u32` frame count, a `u32` keyframe count, the times as
+`f64`, then the keyframe indices as `u32`. `src/lib/ipc` decodes it into a `Float64Array` and a
+`Uint32Array`. Markers travel back as frame indices; plans, cuts and still frames read the table
+from the cache and fail with `frameTableNotReady` if it is missing or the file changed. No frame
+time is taken from the webview.
+
+### Encoders
+
+`encoder_support` runs the media core's one-frame trial encodes one probe at a time. A report
+whose results are all settled (available or unavailable) is kept for the session; an
+inconclusive one is probed again on the next request, and `recheck` always probes. No probe starts
+while a job encodes with an operating-system encoder. Plans read the latest report and depend only
+on the encoder chosen; a plan that cannot run reports `encoderUnavailable`.
+
+### Preview copies
+
+Preview copies live in the app's cache folder, `previews/<pid>-<start>/`, one folder per running
+app, holding a locked `.lock` file. The webview gets an opaque id and can delete a copy only by
+that id; Rust checks that the path resolves to a file directly in this app's folder before
+deleting it. At start-up the app removes folders whose lock is free (their app has ended) and
+leaves other running instances' folders alone. On exit it removes its own folder after its jobs
+have stopped.
 
 ## Jobs
 
-Long operations (peaks, silence detection, split) are jobs:
+Long operations (peaks, silence detection, frame tables, still frames, splits, preview copies,
+conversions) are jobs. Work the frontend does not cancel, such as probing a file or checking
+encoders, runs as an internal job, so every FFmpeg process the app starts belongs to a job; only
+the engine check at start-up does not, and it is bounded by its time limit.
 
 1. The frontend creates an id (`newJobId`) and calls the command with it.
 2. The command registers the id before its first await. If `cancel_job` arrived first, a
@@ -68,8 +124,13 @@ Long operations (peaks, silence detection, split) are jobs:
 3. Cancellation reaches media-core through a token. A split asks FFmpeg to finish with `q`, then
    kills it after a timeout; other jobs kill FFmpeg directly. Code waits for the process to exit
    before touching its files.
-4. The job leaves the registry however it ends. On app exit every job is cancelled and the app
-   waits up to three seconds; FFmpeg children are also killed when dropped.
+4. The job leaves the registry however it ends. On app exit every job is cancelled, and jobs that
+   start from then on start cancelled. The app waits up to five seconds, longer than the three
+   seconds a process gets to finish after `q`, so a process that ignores `q` is killed by its own
+   job within the wait. Then it kills any FFmpeg process still running
+   (`media_core::ffmpeg::kill_running`), because Tauri exits without running the destructors that
+   would kill it, and finally deletes its preview copies. There is no Windows Job Object or
+   `PR_SET_PDEATHSIG`: a crash of the app itself can still leave a child running.
 
 ## Splitting and data safety
 
@@ -92,8 +153,10 @@ appeared after planning. The OpenSpec design (`openspec/changes/archive/2026-12-
 1. Specify it: an OpenSpec change with a new capability.
 2. Media logic in a new `crates/media-core` module, with tests. If it needs an FFmpeg component the
    minimal build lacks, add it to `scripts/ffmpeg/configure-flags.txt` and raise `FFMPEG_REVISION`.
-3. Commands in `src-tauri/src/commands/<tool>.rs`, registered in `src-tauri/src/lib.rs`.
+3. Commands in `src-tauri/src/commands/<tool>.rs`, registered in `src-tauri/src/lib.rs`. Reuse
+   the shared commands (`probe_media`, `compute_peaks`, `detect_silence`, `generate_markers`) and
+   the shared state in `commands/` rather than adding per-tool copies.
 4. Types and wrappers in `src/lib/ipc/`.
 5. The screen in `src/tools/<tool>/`, with a default export.
-6. One entry in `src/tools/registry.ts`. The shell picks it up; it needs no change, and ESLint stops
-   `src/app/` from importing a tool directly.
+6. One entry in `src/tools/registry.ts`, naming the engine the tool needs. The shell picks it up;
+   it needs no change, and ESLint stops `src/app/` from importing a tool directly.

@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Phase 6: Engines and commands"
-status: pending
+status: completed
 priority: P1
 effort: "4d"
 dependencies: [4, 5]
@@ -155,14 +155,14 @@ Tauri commands, generalising the existing commands where they apply. Add typed f
 
 ## Todo
 
-- [ ] Independent engine checks with timeouts; every consumer updated
-- [ ] Registry `engine` field and shell gating
-- [ ] `probe_media` and generalised peaks, silence and markers commands
-- [ ] Video splitter commands with the cached frame table and bounded `frame_jpeg`
-- [ ] Converter commands and encoder-support rules
-- [ ] Preview copies with opaque ids and per-process folders
-- [ ] All spawns registered; exit kills what is left
-- [ ] Typed IPC wrappers
+- [x] Independent engine checks with timeouts; every consumer updated
+- [x] Registry `engine` field and shell gating
+- [x] `probe_media` and generalised peaks, silence and markers commands
+- [x] Video splitter commands with the cached frame table and bounded `frame_jpeg`
+- [x] Converter commands and encoder-support rules
+- [x] Preview copies with opaque ids and per-process folders
+- [x] All spawns registered; exit kills what is left
+- [x] Typed IPC wrappers
 
 ## Verification
 
@@ -184,3 +184,47 @@ Tauri commands, generalising the existing commands where they apply. Add typed f
 - Thumbnails, frame tables and peaks travel over IPC as bytes or JSON, never as `blob:` or `data:`
   URLs, so the CSP is unchanged.
 - Numeric inputs are range-checked, following `PEAK_COUNT_RANGE` (`mp3_splitter.rs:22`).
+
+## Implementation notes (2026-12-16)
+
+- **`externalBin` waits for the release.** `src-tauri/tauri.conf.json` still lists only
+  `binaries/dtk-ffmpeg`: `tauri-build` fails when a listed sidecar file is missing, and the video
+  sidecar is not published yet. The app resolves `dtk-ffmpeg-video` next to its executable like
+  the audio one and reports it missing until then. Phase 3's last step adds it to `externalBin`
+  after the `ffmpeg-video-9.1-N` release.
+- **Error codes.** A missing system library has its own code, `engineDependencyMissing`, rather
+  than `engineUnavailable` with detail, so the UI never shows reinstall advice for it.
+  `engine_status` also returns `missingLibrary`. New codes `encoderUnavailable` (a plan that needs
+  a choice or has no working encoder) and `frameTableNotReady` have messages; `diskFull`,
+  `notMedia` and `wouldOverwriteSource` already had them.
+- **Generalised commands.** `compute_peaks` and `detect_silence` take an optional `audioStream`
+  (a position in `MediaInfo.audio`). Without it they read an MP3 through the audio engine exactly
+  as before; with it they read that stream of a `probe_media` file through the video engine with
+  the probed demuxer forced. `generate_markers` was already duration-only and needed no change;
+  the video UI maps its seconds to frames with the frame table. `SplitResult` and the path
+  helpers moved to `commands/mod.rs`, shared by both splitters.
+- **Frame table bytes.** Little-endian `u32` frame count, `u32` keyframe count, `f64` times, `u32`
+  keyframe indices; documented on `encode_frame_table` and decoded by `decodeFrameTable`.
+- **Encoder support** keeps the latest report for planning but returns a kept report only when
+  every result is settled. While a job encodes with an operating-system encoder, a request returns
+  the settled report or an inconclusive one ("check again when it has finished") without probing.
+- **Process lifetime.** Media-core gained a small addition: it tracks the FFmpeg children it has
+  spawned and exports `ffmpeg::kill_running` and `ffmpeg::GRACEFUL_STOP`. Probes, plans and
+  encoder checks run as internal jobs (`JobRegistry::start_internal`). On exit the registry closes
+  (new jobs start cancelled), the app waits `EXIT_WAIT` = 5 s (checked at compile time to exceed
+  `GRACEFUL_STOP`), kills what is left, then deletes preview copies. The engine check at start-up
+  is not a job; it is bounded by its 10 s limit and the exit kill.
+- **Preview copies** lock `previews/<pid>-<start>/.lock` with `File::try_lock`. The sweep skips
+  folders without a lock file, since an instance may be creating one.
+- **Shell.** Texts follow the app-shell delta in `.design/screens/video-splitter.md`: "Video engine
+  unavailable", "Unavailable: needs libva.so.2", "Checking the video engine…", and "The MP3
+  Splitter still works." for a missing library. The two video tools are placeholders that say they
+  are not ready; phases 7 and 8 replace them.
+- **About credits** for the video engine (OpenSpec task 4.2's second half) stay with phase 10.
+- **Formatting gate.** `pnpm format:check` failed before this phase because Prettier parsed the
+  binary MPEG-TS fixtures (`*.ts`) as TypeScript; `crates/media-core/tests/fixtures` is now in
+  `.prettierignore`.
+- **Verified locally (Windows):** `pnpm rust:test` with `MEDIA_CORE_FFMPEG` (audio sidecar) and
+  `MEDIA_CORE_FFMPEG_VIDEO` (development FFmpeg), `pnpm rust:lint`, `pnpm rust:fmt`, `pnpm test`,
+  `pnpm typecheck`, `pnpm lint`, `pnpm format:check`. The stub-engine tests use `.cmd` scripts on
+  Windows and `sh` scripts elsewhere; the Unix variants first run in CI.

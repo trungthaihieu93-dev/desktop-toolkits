@@ -17,7 +17,7 @@ Each group names the phase file that executes it.
 
 ## 3. Commands (phase-06-engines-and-commands.md)
 
-- [ ] 3.1 `probe_media`, encoder support with recheck, plan and execute commands; verify with command tests
+- [x] 3.1 `probe_media`, encoder support with recheck, plan and execute commands; verify with command tests
 
 ## 4. Converter screen (phase-08-media-converter-ui.md)
 
