@@ -18,8 +18,8 @@ Each group names the phase file that executes it.
 - [x] 3.2 Frame table in the engine's seek coordinates with a packet cap; verify with parser tests for MP4, MKV, TS and AVI
 - [x] 3.3 Still frames bounded in size and time, keyframe at or before the time when not exact; verify with unit and integration tests including the last group of pictures
 - [x] 3.4 Encoder detection with timeouts, one hardware probe at a time, and a fit check per source; verify with unit tests and live probes where available
-- [ ] 3.5 Peaks and silence for a video's audio in the same time reference; verify with the audio-leading fixtures
-- [ ] 3.6 Lossless and precise split plans and execution; verify with `crates/media-core/tests/video_split_integration.rs` across containers
+- [x] 3.5 Peaks and silence for a video's audio in the same time reference; verify with the audio-leading fixtures
+- [x] 3.6 Lossless and precise split plans and execution; verify with `crates/media-core/tests/video_split_integration.rs` across containers
 - [x] 3.7 Source never an output, even after confirmation; temp sweep; disk full; verify with `output.rs` unit tests
 
 ## 4. Engines and commands (phase-06-engines-and-commands.md)

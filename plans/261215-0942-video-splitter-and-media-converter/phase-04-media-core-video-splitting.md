@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Phase 4: Media core: video splitting"
-status: in-progress
+status: completed
 priority: P1
 effort: "6d"
 dependencies: [1, 3]
@@ -197,8 +197,8 @@ and tested against real fixtures:
 - [x] Media probe with the cross-check and forced demuxer; frame table with its cap
 - [x] Preview frames with bounds and keyframe-before seeking
 - [x] Encoder detection with timeouts, serial hardware probes, `Unknown` results and `encoder_fits`
-- [ ] Peaks and silence generalised in one time reference
-- [ ] Video split plan and execution with integration tests across containers
+- [x] Peaks and silence generalised in one time reference
+- [x] Video split plan and execution with integration tests across containers
 
 ## Verification
 
@@ -238,3 +238,24 @@ and tested against real fixtures:
   `MediaError::EngineDependencyMissing { library }`, verified in a container without libva.
 - **Encoders on this machine** (Windows x64, NVIDIA): H.264 and HEVC through Media Foundation's
   hardware path both pass the trial.
+- **FFmpeg's zero point depends on the mapped streams.** In the audio-first TS fixture, the first
+  video frame is at 0.52 s when the audio is mapped too and at 0 when it is not. Every command that
+  uses video times maps the cut's streams (video plus all audio, `frames::cut_maps`). Peaks,
+  silence and still frames map one stream, so they measure the difference with two short packet
+  listings and shift by it. This refines "one time reference" from the red team: same coordinates
+  *and* same mapping.
+- **Lossless parts are capped by frame count** (`-frames:v N`). `-t` alone also copied the next
+  keyframe and the B-frames before it (28 packets instead of 25). In a closed group of pictures, the
+  first N packets in decoding order are exactly the part's frames.
+- **The first part starts at the file's beginning**, with no seek, so audio before the first video
+  frame is kept, and a transport stream's imprecise seek cannot shorten it.
+- **Matroska with B-frames seeks one keyframe early** (reproduced: targets up to 0.08 s past the
+  keyframe failed at 25 fps with two B-frames). Lossless Matroska cuts aim half-way to the next
+  keyframe, at most 1 s. Precise cuts don't need this: they decode from wherever the seek lands.
+- **Open groups of pictures** (broadcast MPEG-2) carry B-frames shown before the keyframe a part
+  starts on. Pure stream copy keeps them, and players drop or briefly show them broken. The tests
+  check the first packet in decoding order; the precision notice covers the rest.
+- **Fixtures:** ten files, 123–210 KB each, made by `scripts/fixtures/generate-video-fixtures.sh`
+  with a development FFmpeg (libx264 for H.264 with B-frames: Media Foundation writes Constrained
+  Baseline only). The script's header records how; there is no README, to keep Markdown in
+  `plans/` and `docs/`.
