@@ -1,7 +1,6 @@
 # Screen: video splitter
 
-Spec: `openspec/changes/add-video-splitter/specs/video-splitter/spec.md` (and the app-shell delta in
-the same change). Mockup: [`../mockups/video-splitter.html`](../mockups/video-splitter.html). Rules:
+Spec: `openspec/specs/video-splitter/spec.md` (and `openspec/specs/app-shell/spec.md`). Mockup: [`../mockups/video-splitter.html`](../mockups/video-splitter.html). Rules:
 [`../DESIGN.md`](../DESIGN.md). Reuses the [MP3 splitter](mp3-splitter.md)'s header, file bar,
 mode tabs, segment table, output fields, dialogs and alerts; this document lists only what differs.
 

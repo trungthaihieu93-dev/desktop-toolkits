@@ -160,7 +160,8 @@ real full disk. Long-file timings are logged but have no budget.
 
 ## Video tools (plan 261215-0942)
 
-Rows for the open changes `add-video-splitter` and `add-media-converter`, mapped on 2026-12-16 after
+Rows for the changes `add-video-splitter` and `add-media-converter` (archived 2026-12-16 into
+`openspec/specs/{video-splitter,media-converter,app-shell}/spec.md`), mapped on 2026-12-16 after
 the end-to-end specs landed. Totals: 66 scenarios, all with automated tests. Remaining manual
 checks: a real full disk, dropping files (the embedded WebDriver cannot drop), and an hour-long
 video end to end.

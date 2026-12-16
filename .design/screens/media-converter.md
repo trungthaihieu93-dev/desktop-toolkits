@@ -1,6 +1,6 @@
 # Screen: media converter
 
-Spec: `openspec/changes/add-media-converter/specs/media-converter/spec.md`. Mockup:
+Spec: `openspec/specs/media-converter/spec.md`. Mockup:
 [`../mockups/media-converter.html`](../mockups/media-converter.html). Rules:
 [`../DESIGN.md`](../DESIGN.md). Reuses the [MP3 splitter](mp3-splitter.md)'s header, file bar,
 drop target, alerts and dialogs.
