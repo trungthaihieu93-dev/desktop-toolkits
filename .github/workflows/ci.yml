@@ -131,13 +131,50 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-toolchains
 
-      # A virtual display for the window, and GStreamer's audio elements for WebKitGTK playback.
+      # A virtual display for the window, and GStreamer for WebKitGTK playback: plugins-good has the
+      # VP9 and Matroska elements, gl the video output, tools gst-inspect-1.0. gst-libav is left out
+      # on purpose, so CI mirrors a minimal install where H.264 and AAC do not play.
       - name: Install Linux packages for end-to-end tests
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y xvfb gstreamer1.0-plugins-good
+        run: sudo apt-get install -y xvfb gstreamer1.0-plugins-good gstreamer1.0-gl gstreamer1.0-tools
 
       - name: Build the app with the WebDriver server
         run: pnpm build:e2e
+
+      # On Linux, asset:// media plays only through Tauri's GStreamer plugin, which the CLI carries
+      # and extracts when it bundles. Packaged and `tauri dev` builds then find it themselves
+      # (crates/tauri/src/app.rs, "GST_PLUGIN_PATH"); this unbundled test build does not, so a deb
+      # bundle of the same binary extracts it and GST_PLUGIN_PATH points GStreamer at it.
+      # Fallback if this breaks: build libgsttauriasset.so from tauri-apps/tauri-gstreamer-plugin at
+      # a pinned commit with `cargo build --release`.
+      - name: Provide the asset:// GStreamer plugin
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          pnpm tauri bundle --debug --bundles deb --config src-tauri/tauri.e2e.conf.json
+          plugin="$(find "$HOME/.cache/tauri" target -name libgsttauriasset.so -print -quit 2>/dev/null || true)"
+          if [ -z "$plugin" ]; then
+            mkdir -p "$RUNNER_TEMP/deb"
+            dpkg-deb -x "$(ls target/debug/bundle/deb/*.deb | head -n 1)" "$RUNNER_TEMP/deb"
+            plugin="$(find "$RUNNER_TEMP/deb" -name libgsttauriasset.so -print -quit)"
+          fi
+          if [ -z "$plugin" ]; then
+            echo "::error::libgsttauriasset.so was neither extracted nor in the deb bundle"
+            exit 1
+          fi
+          echo "Using $plugin"
+          echo "GST_PLUGIN_PATH=$(dirname "$plugin")" >> "$GITHUB_ENV"
+
+      - name: Check the GStreamer plugins video playback needs
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          for name in vpxdec matroskademux opusdec tauriasset; do
+            if ! gst-inspect-1.0 "$name" > /dev/null; then
+              echo "::error::GStreamer has no '$name' (GST_PLUGIN_PATH=$GST_PLUGIN_PATH)"
+              exit 1
+            fi
+          done
 
       - name: Run the end-to-end tests
         shell: bash
