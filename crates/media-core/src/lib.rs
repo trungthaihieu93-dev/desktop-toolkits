@@ -19,6 +19,7 @@ pub mod probe;
 pub mod silence;
 pub mod split_exec;
 pub mod split_plan;
+pub mod video_split_exec;
 pub mod video_split_plan;
 
 pub use audio_input::AudioInput;
@@ -37,6 +38,7 @@ pub use probe::{AudioInfo, MpegVersion, Tags, probe};
 pub use silence::{SilenceOptions, SilenceSpan, detect_silence, markers_from_silence};
 pub use split_exec::{SplitOutcome, SplitProgress, SplitStage, SplitStatus, execute_split};
 pub use split_plan::{PlannedSegment, SplitPlan, build_plan, snap_to_frame};
+pub use video_split_exec::execute_video_split;
 pub use video_split_plan::{
     CutMode, PreciseFallback, Reencode, VideoSegment, VideoSplitPlan, VideoSplitRequest,
     build_video_plan,

@@ -4,12 +4,18 @@
 //! Times are FFmpeg's own: the input's start time is already removed, so a frame's time is exactly
 //! the value to pass to `-ss` to seek to it. Nothing here subtracts the first frame's time again;
 //! research measured that doing so moves cuts early on files whose audio starts first.
+//!
+//! FFmpeg's zero point depends on which streams a command maps: for a transport stream whose audio
+//! starts half a second before its video, the video's first frame is at 0.5 s when the audio is
+//! mapped too, and at 0 when it is not. Every command that uses these times therefore maps the
+//! same streams as a cut: the video and every audio stream ([`cut_maps`]). Commands that cannot,
+//! such as decoding one audio stream or one still frame, measure how far their zero point is from
+//! the cut's and shift by that.
 
 use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
-use crate::audio_input::AudioInput;
 use crate::error::{MediaError, Result};
 use crate::ffmpeg::parse::{FramecrcLine, framecrc_line, parse_ratio};
 use crate::ffmpeg::{Ffmpeg, StdinMode, run_lines};
@@ -28,6 +34,9 @@ pub struct FrameTable {
     keyframes: Vec<usize>,
     /// Duration of the last frame, in ticks.
     last_duration: i64,
+    /// How far a frame's time with only the video mapped is from its time in a cut. Still frames
+    /// map only the video and seek to `time - video_only_offset`.
+    video_only_offset_secs: f64,
 }
 
 impl FrameTable {
@@ -91,6 +100,11 @@ impl FrameTable {
     pub fn next_keyframe(&self, index: usize) -> Option<usize> {
         let i = self.keyframes.partition_point(|&k| k <= index);
         self.keyframes.get(i).copied()
+    }
+
+    /// See [`FrameTable::video_only_offset_secs`] on the field.
+    pub fn video_only_offset_secs(&self) -> f64 {
+        self.video_only_offset_secs
     }
 
     fn ticks_to_secs(&self, ticks: i64) -> f64 {
@@ -157,6 +171,7 @@ impl Builder {
             pts: self.frames.into_iter().map(|(pts, _)| pts).collect(),
             keyframes,
             last_duration: self.last_duration,
+            video_only_offset_secs: 0.0,
         })
     }
 }
@@ -182,7 +197,7 @@ pub async fn frame_table(
         args.extend(["-f".into(), demuxer.into()]);
     }
     args.extend(["-i".into(), path.as_os_str().to_owned()]);
-    args.extend(["-map".into(), format!("0:{stream}").into()]);
+    args.extend(cut_maps(Some(stream)).into_iter().map(Into::into));
     args.extend(["-c", "copy", "-f", "framecrc", "-"].map(Into::into));
 
     let mut builder = Builder::default();
@@ -211,24 +226,47 @@ pub async fn frame_table(
     if !out.status.success() {
         return Err(out.failure());
     }
-    builder.finish()
+    let mut table = builder.finish()?;
+    // The same video with nothing else mapped, for still frames.
+    let alone = first_pts_secs(ff, path, demuxer, &[format!("0:{stream}")], 0, cancel).await?;
+    table.video_only_offset_secs = table.video_start_secs() - alone.unwrap_or(0.0);
+    Ok(table)
 }
 
-/// Time of the first shown packet of the audio `input`, in FFmpeg's seek coordinates.
-pub(crate) async fn first_packet_secs(
+/// The streams every cut maps: the video, if any, then every audio stream.
+pub(crate) fn cut_maps(video: Option<usize>) -> Vec<String> {
+    let mut maps = Vec::new();
+    if let Some(video) = video {
+        maps.extend(["-map".to_owned(), format!("0:{video}")]);
+    }
+    maps.extend(["-map".to_owned(), "0:a?".to_owned()]);
+    maps
+}
+
+/// The earliest shown time among the first packets of output stream `output` when `maps` (each a
+/// stream specifier such as `0:1` or `0:a?`) are mapped, or `None` without packets.
+pub(crate) async fn first_pts_secs(
     ff: &Ffmpeg,
     path: &Path,
-    input: &AudioInput,
+    demuxer: Option<&str>,
+    maps: &[String],
+    output: usize,
     cancel: &CancellationToken,
-) -> Result<f64> {
+) -> Result<Option<f64>> {
     let mut args: Vec<std::ffi::OsString> = ["-hide_banner", "-nostdin", "-nostats"]
         .map(Into::into)
         .to_vec();
-    args.extend(input.input_args(path));
-    args.extend(input.map_args());
+    if let Some(demuxer) = demuxer {
+        args.extend(["-f".into(), demuxer.into()]);
+    }
+    args.extend(["-i".into(), path.as_os_str().to_owned()]);
+    for map in maps {
+        args.extend(["-map".into(), map.into()]);
+    }
+    // A second is enough to see the first shown packets, B-frames included.
     args.extend(["-c", "copy", "-t", "1", "-f", "framecrc", "-"].map(Into::into));
     let mut timebase = None;
-    let mut first = None;
+    let mut earliest: Option<i64> = None;
     let out = run_lines(
         ff,
         &args,
@@ -237,11 +275,11 @@ pub(crate) async fn first_packet_secs(
         |line| match framecrc_line(line) {
             FramecrcLine::Header {
                 key: "tb",
-                stream: Some(0),
+                stream: Some(s),
                 value,
-            } => timebase = parse_ratio(value),
-            FramecrcLine::Packet(p) if p.stream == 0 && !p.is_discarded() && first.is_none() => {
-                first = Some(p.pts);
+            } if s == output => timebase = parse_ratio(value),
+            FramecrcLine::Packet(p) if p.stream == output && !p.is_discarded() => {
+                earliest = Some(earliest.map_or(p.pts, |e| e.min(p.pts)));
             }
             _ => {}
         },
@@ -250,10 +288,10 @@ pub(crate) async fn first_packet_secs(
     if !out.status.success() {
         return Err(out.failure());
     }
-    match (timebase, first) {
-        (Some((num, den)), Some(pts)) => Ok(pts as f64 * num as f64 / den as f64),
-        _ => Ok(0.0),
-    }
+    Ok(match (timebase, earliest) {
+        (Some((num, den)), Some(pts)) => Some(pts as f64 * num as f64 / den as f64),
+        _ => None,
+    })
 }
 
 #[cfg(test)]

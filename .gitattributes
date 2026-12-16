@@ -3,3 +3,5 @@
 *.ico binary
 *.icns binary
 *.mp3 binary
+# Video test files; *.ts here are MPEG transport streams, not TypeScript.
+crates/media-core/tests/fixtures/video/** binary

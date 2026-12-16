@@ -9,7 +9,6 @@ use tokio_util::sync::CancellationToken;
 use crate::audio_input::AudioInput;
 use crate::error::{MediaError, Result};
 use crate::ffmpeg::{Ffmpeg, run_bytes};
-use crate::frames::first_packet_secs;
 
 /// Sample rate of the decoded audio used for peaks. High enough for a waveform overview.
 pub const PEAK_SAMPLE_RATE: u32 = 8_000;
@@ -43,12 +42,8 @@ pub async fn compute_peaks(
             "peaks need a positive duration and peak count".into(),
         ));
     }
-    // An MP3's audio is the whole file; another file's audio may start after its video.
-    let start_secs = if input.is_mp3() {
-        0.0
-    } else {
-        first_packet_secs(ff, path, input, cancel).await?
-    };
+    // Where the audio starts on a cut's timeline; in a video it may start after the video.
+    let (_, start_secs) = input.offset_secs(ff, path, cancel).await?;
     let mut reducer = PeakReducer::new(samples_per_bucket(duration_secs, peak_count));
     let mut args: Vec<std::ffi::OsString> = ["-hide_banner", "-nostdin", "-v", "error"]
         .map(Into::into)

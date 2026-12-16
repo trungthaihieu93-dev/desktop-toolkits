@@ -85,7 +85,14 @@ pub async fn detect_silence(
     if !out.status.success() {
         return Err(out.failure());
     }
-    Ok(parse_silencedetect(&out.stderr, duration_secs))
+    // silencedetect reports times with only this stream mapped; move them to a cut's timeline.
+    let (offset, _) = input.offset_secs(ff, path, cancel).await?;
+    let mut spans = parse_silencedetect(&out.stderr, duration_secs - offset);
+    for span in &mut spans {
+        span.start_secs += offset;
+        span.end_secs += offset;
+    }
+    Ok(spans)
 }
 
 /// Parses `silence_start: S` and `silence_end: E | silence_duration: D` lines. A start without an

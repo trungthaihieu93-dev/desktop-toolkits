@@ -56,6 +56,11 @@ pub struct VideoSegment {
     pub end_frame: usize,
     pub start_secs: f64,
     pub end_secs: f64,
+    /// The keyframe the engine seeks to: the start itself when lossless, the keyframe before the
+    /// start when precise, which decodes from there.
+    pub seek_secs: f64,
+    /// Time from `seek_secs` to the next keyframe, or to the end of the video.
+    pub keyframe_gap_secs: f64,
     /// How much earlier than its marker the part starts; zero when precise.
     pub shift_secs: f64,
     pub file_name: String,
@@ -69,6 +74,9 @@ pub struct VideoSplitPlan {
     pub input: PathBuf,
     pub demuxer: String,
     pub video_stream: usize,
+    /// FFmpeg's name for the source's video codec.
+    pub video_codec: String,
+    pub video_height: u32,
     pub has_audio: bool,
     pub mode: CutMode,
     pub output_container: Container,
@@ -86,6 +94,10 @@ impl VideoSplitPlan {
     /// The plan can run: a precise cut has its encoder.
     pub fn is_ready(&self) -> bool {
         self.needs_choice.is_none()
+    }
+
+    pub fn source_is_hevc(&self) -> bool {
+        self.video_codec == "hevc"
     }
 }
 
@@ -190,6 +202,14 @@ pub fn build_video_plan(
             } else {
                 table.time_secs(end_frame)
             },
+            seek_secs: table.time_secs(table.keyframe_at_or_before(start_frame)),
+            keyframe_gap_secs: {
+                let seek = table.keyframe_at_or_before(start_frame);
+                let next = table
+                    .next_keyframe(seek)
+                    .map_or(table.end_secs(), |k| table.time_secs(k));
+                next - table.time_secs(seek)
+            },
             shift_secs: (table.time_secs(wanted) - start_secs).max(0.0),
             title: file_name
                 .strip_suffix(&format!(".{extension}"))
@@ -203,6 +223,8 @@ pub fn build_video_plan(
         input: info.path.clone(),
         demuxer: info.demuxer.clone(),
         video_stream: video.index,
+        video_codec: video.codec.clone(),
+        video_height: video.height,
         has_audio: !info.audio.is_empty(),
         mode: request.mode,
         output_container,
@@ -485,6 +507,9 @@ mod tests {
         .unwrap();
         let starts: Vec<_> = plan.segments.iter().map(|s| s.start_frame).collect();
         assert_eq!(starts, vec![0, 30, 60]);
+        // Frame 30 decodes from keyframe 25 (1.0 s); frame 60 from keyframe 50 (2.0 s).
+        let seeks: Vec<_> = plan.segments.iter().map(|s| s.seek_secs).collect();
+        assert_eq!(seeks, vec![0.0, 1.0, 2.0]);
         assert!(plan.segments.iter().all(|s| s.shift_secs == 0.0));
         let reencode = plan.reencode.unwrap();
         assert!(

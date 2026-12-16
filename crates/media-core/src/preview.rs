@@ -51,6 +51,8 @@ pub async fn frame_jpeg(
         StillKind::Keyframe => (table.time_secs(table.keyframe_at_or_before(frame)), false),
         StillKind::Exact => (table.time_secs(frame), true),
     };
+    // Only the video is mapped here, which can move the zero point (see `frames`).
+    let seek = (seek - table.video_only_offset_secs()).max(0.0);
     let mut args: Vec<std::ffi::OsString> = ["-hide_banner", "-nostdin", "-loglevel", "error"]
         .map(Into::into)
         .to_vec();

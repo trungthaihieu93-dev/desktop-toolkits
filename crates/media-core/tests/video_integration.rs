@@ -295,10 +295,14 @@ async fn finds_silence_in_a_videos_audio() {
     let Some(ff) = video_ffmpeg() else { return };
     let dir = tempfile::tempdir().unwrap();
     let path = video_with_a_gap(&ff, dir.path());
+    let info = probe_media(&ff, &path, &CancellationToken::new())
+        .await
+        .unwrap();
+    let audio = AudioInput::from_media(&info, 0).unwrap();
     let spans = detect_silence(
         &ff,
         &path,
-        &AudioInput::stream("matroska", 1),
+        &audio,
         SilenceOptions::default(),
         6.0,
         &CancellationToken::new(),
@@ -316,16 +320,11 @@ async fn peaks_of_a_videos_audio_know_where_the_audio_starts() {
     let dir = tempfile::tempdir().unwrap();
     let cancel = CancellationToken::new();
     let on_time = video_with_a_gap(&ff, dir.path());
-    let peaks = compute_peaks(
-        &ff,
-        &on_time,
-        &AudioInput::stream("matroska", 1),
-        6.0,
-        60,
-        &cancel,
-    )
-    .await
-    .unwrap();
+    let info = probe_media(&ff, &on_time, &cancel).await.unwrap();
+    let audio = AudioInput::from_media(&info, 0).unwrap();
+    let peaks = compute_peaks(&ff, &on_time, &audio, 6.0, 60, &cancel)
+        .await
+        .unwrap();
     assert!(peaks.start_secs.abs() < 0.05, "{}", peaks.start_secs);
     // The tone (FFmpeg's sine source plays at 1/8 of full scale), silence from 2 to 4 seconds,
     // then the tone again.
