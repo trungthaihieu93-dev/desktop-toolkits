@@ -13,7 +13,7 @@ use media_core::{
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, Response};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 use tokio::sync::Semaphore;
 
 use super::media_cache::{MediaCache, frame_table_not_ready};
@@ -401,13 +401,27 @@ pub async fn create_preview_copy(
     Ok(copy)
 }
 
-/// Deletes the preview copy with this id; ids are the only way to name one.
+/// Deletes the preview copy with this id; ids are the only way to name one. Deleting retries for
+/// up to about a second while a process that just stopped releases the file, so it runs on a
+/// blocking thread: a synchronous command would hold the main thread, and the window, meanwhile.
 #[tauri::command]
-pub fn discard_preview_copy(
-    previews: State<'_, PreviewCopies>,
+pub async fn discard_preview_copy<R: Runtime>(
+    app: AppHandle<R>,
     id: String,
 ) -> Result<(), AppError> {
-    previews.discard(&id)
+    tauri::async_runtime::spawn_blocking(move || {
+        app.try_state::<PreviewCopies>()
+            .ok_or_else(|| AppError::new(ErrorCode::Internal, "Preview copies are not available."))?
+            .discard(&id)
+    })
+    .await
+    .map_err(|e| {
+        AppError::new(
+            ErrorCode::Internal,
+            "The preview copy could not be deleted.",
+        )
+        .with_detail(e.to_string())
+    })?
 }
 
 #[cfg(test)]
@@ -429,6 +443,24 @@ mod tests {
             .map(|i| u32::from_le_bytes(bytes[at + 4 * i..at + 4 + 4 * i].try_into().unwrap()))
             .collect();
         (times, keys)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn discarding_a_preview_copy_deletes_it_by_id_only() {
+        let root = tempfile::tempdir().unwrap();
+        let previews = PreviewCopies::new(Some(root.path().to_path_buf()));
+        let path = previews.folder().unwrap().join("clip preview.webm");
+        std::fs::write(&path, b"webm").unwrap();
+        let copy = previews.register(&path).unwrap();
+        let app = tauri::test::mock_app();
+        app.manage(previews);
+
+        discard_preview_copy(app.handle().clone(), copy.id.clone())
+            .await
+            .unwrap();
+        assert!(!path.exists());
+        let again = discard_preview_copy(app.handle().clone(), copy.id).await;
+        assert_eq!(again.unwrap_err().code, ErrorCode::InvalidArgument);
     }
 
     #[test]
