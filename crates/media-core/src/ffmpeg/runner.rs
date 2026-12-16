@@ -38,6 +38,9 @@ impl RunOutput {
         {
             return MediaError::DiskFull(std::path::PathBuf::new());
         }
+        if let Some(library) = missing_library(&self.stderr) {
+            return MediaError::EngineDependencyMissing { library };
+        }
         MediaError::FfmpegFailed {
             code: self.status.code(),
             stderr_tail: tail(&self.stderr, STDERR_TAIL),
@@ -190,6 +193,16 @@ async fn read_all(mut stream: impl AsyncRead + Unpin) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// The library named in the Linux loader's "error while loading shared libraries: libva.so.2: …",
+/// shown when a system library the executable needs is missing.
+fn missing_library(stderr: &str) -> Option<String> {
+    let rest = stderr
+        .split("error while loading shared libraries: ")
+        .nth(1)?;
+    let name = rest.split(':').next()?.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
 fn tail(text: &str, max_chars: usize) -> String {
     let trimmed = text.trim_end();
     let count = trimmed.chars().count();
@@ -201,7 +214,16 @@ fn tail(text: &str, max_chars: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::tail;
+    use super::{missing_library, tail};
+
+    #[test]
+    fn names_a_missing_system_library() {
+        assert_eq!(
+            missing_library("/opt/dtk: error while loading shared libraries: libva.so.2: cannot open shared object file: No such file or directory").as_deref(),
+            Some("libva.so.2")
+        );
+        assert_eq!(missing_library("Conversion failed!"), None);
+    }
 
     #[test]
     fn tail_keeps_the_end_of_long_text() {

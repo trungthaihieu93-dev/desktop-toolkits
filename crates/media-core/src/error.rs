@@ -18,6 +18,9 @@ pub enum MediaError {
         source: std::io::Error,
     },
 
+    #[error("the media engine needs the system library {library}")]
+    EngineDependencyMissing { library: String },
+
     #[error("the media engine failed (exit code {code:?}): {stderr_tail}")]
     FfmpegFailed {
         code: Option<i32>,

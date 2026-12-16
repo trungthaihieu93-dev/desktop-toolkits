@@ -73,6 +73,11 @@ impl From<MediaError> for AppError {
                 "The media engine could not be started.",
             )
             .with_detail(text),
+            MediaError::EngineDependencyMissing { library } => AppError::new(
+                ErrorCode::EngineUnavailable,
+                format!("The media engine needs the system library {library}."),
+            )
+            .with_detail(library),
             MediaError::FfmpegFailed { stderr_tail, .. }
             | MediaError::UnexpectedOutput(stderr_tail) => AppError::new(
                 ErrorCode::EngineFailed,

@@ -9,7 +9,8 @@ mod support;
 use std::path::Path;
 
 use media_core::{
-    CancellationToken, Container, MediaError, StillKind, frame_jpeg, frame_table, probe_media,
+    Availability, CancellationToken, Container, MediaError, StillKind, frame_jpeg, frame_table,
+    probe_encoders, probe_media,
 };
 use support::{make_media, video_ffmpeg};
 
@@ -232,4 +233,30 @@ async fn refuses_still_frames_out_of_range() {
             "{time} {width}"
         );
     }
+}
+
+#[tokio::test]
+async fn finds_which_operating_system_encoders_work() {
+    let Some(ff) = video_ffmpeg() else { return };
+    let support = probe_encoders(&ff, &CancellationToken::new())
+        .await
+        .unwrap();
+    for availability in [&support.h264, &support.hevc] {
+        match availability {
+            Availability::Available { encoder } => {
+                assert!(encoder.ffmpeg_name.ends_with(if cfg!(windows) {
+                    "_mf"
+                } else if cfg!(target_os = "macos") {
+                    "_videotoolbox"
+                } else {
+                    "_vaapi"
+                }));
+            }
+            Availability::Unavailable { reason } | Availability::Unknown { reason } => {
+                eprintln!("{reason}");
+                assert!(!reason.is_empty());
+            }
+        }
+    }
+    eprintln!("{support:?}");
 }

@@ -3,6 +3,7 @@
 //!
 //! This crate has no Tauri dependency, so everything here is testable without the app.
 
+pub mod encoders;
 pub mod error;
 pub mod ffmpeg;
 pub mod frames;
@@ -17,6 +18,9 @@ pub mod silence;
 pub mod split_exec;
 pub mod split_plan;
 
+pub use encoders::{
+    Availability, EncoderSupport, Framework, OsEncoder, VideoCodec, encoder_fits, probe_encoders,
+};
 pub use error::{MediaError, Result};
 pub use ffmpeg::Ffmpeg;
 pub use frames::{FrameTable, frame_table};
