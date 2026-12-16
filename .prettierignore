@@ -6,3 +6,5 @@ src-tauri/gen
 plans
 .agents
 .claude
+# Test media and captured FFmpeg output; the video folder's *.ts files are MPEG transport streams.
+crates/media-core/tests/fixtures
