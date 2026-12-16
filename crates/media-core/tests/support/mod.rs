@@ -8,20 +8,44 @@ use std::path::{Path, PathBuf};
 
 use media_core::Ffmpeg;
 
-/// The FFmpeg under test, from `MEDIA_CORE_FFMPEG`. Without it, tests are skipped locally and fail
-/// in CI, so a missing binary can never pass silently.
+/// The audio sidecar under test, from `MEDIA_CORE_FFMPEG`. Without it, tests are skipped locally and
+/// fail in CI, so a missing binary can never pass silently.
 pub fn ffmpeg() -> Option<Ffmpeg> {
-    match std::env::var_os("MEDIA_CORE_FFMPEG") {
+    engine("MEDIA_CORE_FFMPEG")
+}
+
+/// The video sidecar under test, from `MEDIA_CORE_FFMPEG_VIDEO`, with the same rule.
+pub fn video_ffmpeg() -> Option<Ffmpeg> {
+    engine("MEDIA_CORE_FFMPEG_VIDEO")
+}
+
+fn engine(variable: &str) -> Option<Ffmpeg> {
+    match std::env::var_os(variable) {
         Some(path) if !path.is_empty() => Some(Ffmpeg::new(PathBuf::from(path))),
         _ => {
             assert!(
                 std::env::var_os("CI").is_none(),
-                "MEDIA_CORE_FFMPEG must point at an FFmpeg executable in CI"
+                "{variable} must point at an FFmpeg executable in CI"
             );
-            eprintln!("skipping: set MEDIA_CORE_FFMPEG to an FFmpeg executable to run this test");
+            eprintln!("skipping: set {variable} to an FFmpeg executable to run this test");
             None
         }
     }
+}
+
+/// Runs FFmpeg with `args` to make a test file, failing the test if it fails. Use only encoders
+/// the video sidecar has, so tests pass with it as well as with a development build.
+pub fn make_media(ff: &Ffmpeg, args: &[&str]) {
+    let out = std::process::Command::new(ff.path())
+        .args(["-hide_banner", "-nostdin", "-loglevel", "error", "-y"])
+        .args(args)
+        .output()
+        .expect("ffmpeg runs");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 pub fn fixture(name: &str) -> PathBuf {

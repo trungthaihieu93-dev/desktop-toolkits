@@ -9,6 +9,9 @@ pub enum MediaError {
     #[error("not an MP3 file: {0}")]
     NotMp3(PathBuf),
 
+    #[error("not a media file the app can read: {0}")]
+    NotMedia(PathBuf),
+
     #[error("the media engine could not be started: {path}")]
     FfmpegMissing {
         path: PathBuf,

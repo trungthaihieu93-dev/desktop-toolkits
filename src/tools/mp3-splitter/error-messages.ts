@@ -14,6 +14,10 @@ const MESSAGES: Record<ErrorCode, ErrorMessage> = {
     title: "Not an MP3 file",
     description: "This file does not contain MP3 audio. Choose a different file.",
   },
+  notMedia: {
+    title: "Not a media file",
+    description: "This file cannot be read as video or audio. Choose a different file.",
+  },
   engineUnavailable: {
     title: "Media engine unavailable",
     description:

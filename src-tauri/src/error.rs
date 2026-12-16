@@ -9,6 +9,7 @@ use serde::Serialize;
 pub enum ErrorCode {
     FileNotFound,
     NotMp3,
+    NotMedia,
     EngineUnavailable,
     EngineFailed,
     FolderNotWritable,
@@ -62,6 +63,11 @@ impl From<MediaError> for AppError {
                 AppError::new(ErrorCode::NotMp3, "The file does not contain MP3 audio.")
                     .with_detail(path.display().to_string())
             }
+            MediaError::NotMedia(path) => AppError::new(
+                ErrorCode::NotMedia,
+                "The file is not a media file the app can read.",
+            )
+            .with_detail(path.display().to_string()),
             MediaError::FfmpegMissing { .. } => AppError::new(
                 ErrorCode::EngineUnavailable,
                 "The media engine could not be started.",
@@ -129,6 +135,10 @@ mod tests {
             (
                 MediaError::NotMp3(PathBuf::from("a.mp3")),
                 ErrorCode::NotMp3,
+            ),
+            (
+                MediaError::NotMedia(PathBuf::from("a.bin")),
+                ErrorCode::NotMedia,
             ),
             (
                 MediaError::FfmpegMissing {

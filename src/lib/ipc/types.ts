@@ -5,6 +5,7 @@
 export type ErrorCode =
   | "fileNotFound"
   | "notMp3"
+  | "notMedia"
   | "engineUnavailable"
   | "engineFailed"
   | "folderNotWritable"

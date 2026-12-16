@@ -184,7 +184,7 @@ fn parse_input_dump(stderr: &str) -> Option<StreamFacts> {
 
 /// Parses FFmpeg's metadata format: `;FFMETADATA1`, then `key=value` lines where `=`, `;`, `#`,
 /// `\` and newlines inside values are escaped with a backslash.
-fn parse_ffmetadata(text: &str) -> Tags {
+pub(crate) fn parse_ffmetadata(text: &str) -> Tags {
     let mut tags = Tags::default();
     let mut logical = String::new();
     let mut lines = text.lines().peekable();
