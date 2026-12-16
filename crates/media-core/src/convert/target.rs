@@ -241,7 +241,9 @@ pub fn remux_options(info: &MediaInfo) -> Vec<RemuxOption> {
             }
         ));
     }
-    if info.has_cover_art && info.video.is_some() {
+    // A remux copies the video and the audio only, so cover art is left out even between audio
+    // formats that hold pictures.
+    if info.has_cover_art {
         left_out.push("cover art".to_owned());
     }
     candidates
@@ -332,6 +334,23 @@ mod tests {
         let options = remux_options(&media(Container::Aac, None, &["aac"]));
         let containers: Vec<_> = options.iter().map(|o| o.container).collect();
         assert_eq!(containers, vec![Container::M4a, Container::Mkv]);
+    }
+
+    #[test]
+    fn remuxes_say_they_leave_out_cover_art_with_or_without_video() {
+        let mut song = media(Container::Mp3, None, &["mp3"]);
+        song.other_stream_count = 0;
+        song.has_cover_art = true;
+        let options = remux_options(&song);
+        assert!(!options.is_empty());
+        assert!(options.iter().all(|o| o.left_out == vec!["cover art"]));
+
+        let mut clip = media(Container::Mkv, Some("h264"), &["aac"]);
+        clip.has_cover_art = true;
+        assert_eq!(
+            remux_options(&clip)[0].left_out,
+            vec!["1 other stream (subtitles or data)", "cover art"]
+        );
     }
 
     #[test]
