@@ -11,7 +11,13 @@ pub enum ErrorCode {
     NotMp3,
     NotMedia,
     EngineUnavailable,
+    /// The engine cannot start because a system library is missing; the detail names it.
+    EngineDependencyMissing,
     EngineFailed,
+    /// No encoder that suits the request works on this computer; the message says why.
+    EncoderUnavailable,
+    /// The video's frame table has not been read yet, or the file changed since.
+    FrameTableNotReady,
     FolderNotWritable,
     WouldOverwriteSource,
     NameConflict,
@@ -45,7 +51,7 @@ impl AppError {
         Self::new(ErrorCode::InvalidArgument, message)
     }
 
-    fn with_detail(mut self, detail: impl Into<String>) -> Self {
+    pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(detail.into());
         self
     }
@@ -74,7 +80,7 @@ impl From<MediaError> for AppError {
             )
             .with_detail(text),
             MediaError::EngineDependencyMissing { library } => AppError::new(
-                ErrorCode::EngineUnavailable,
+                ErrorCode::EngineDependencyMissing,
                 format!("The media engine needs the system library {library}."),
             )
             .with_detail(library),
@@ -151,6 +157,12 @@ mod tests {
                     source: std::io::Error::from(std::io::ErrorKind::NotFound),
                 },
                 ErrorCode::EngineUnavailable,
+            ),
+            (
+                MediaError::EngineDependencyMissing {
+                    library: "libva.so.2".into(),
+                },
+                ErrorCode::EngineDependencyMissing,
             ),
             (
                 MediaError::FfmpegFailed {

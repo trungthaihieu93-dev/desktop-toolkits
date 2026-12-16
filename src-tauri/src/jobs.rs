@@ -1,8 +1,12 @@
 //! Cancellable long-running jobs. The frontend creates each job's id, so it can cancel a job even
 //! before the command that runs it has started: such a cancel leaves a short-lived tombstone, and
 //! a job that registers under a tombstoned id starts cancelled.
+//!
+//! Every FFmpeg process runs inside a job, so the app can stop them all when it exits. Work the
+//! frontend does not cancel itself, such as probing a file, runs as an internal job.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -22,6 +26,9 @@ enum Slot {
 #[derive(Default)]
 pub struct JobRegistry {
     slots: Mutex<HashMap<String, Slot>>,
+    /// Set when the app exits: every job, running or new, is cancelled.
+    closed: AtomicBool,
+    next_internal: AtomicU64,
 }
 
 /// A registered job. Dropping it, however the job ends, removes it from the registry.
@@ -49,10 +56,25 @@ impl JobRegistry {
     /// start is never lost.
     pub fn start(&self, id: &str) -> Result<JobGuard<'_>, AppError> {
         validate_id(id)?;
+        self.register(id.to_owned())
+    }
+
+    /// Registers a job the frontend does not know about, such as a probe. Its id cannot clash
+    /// with a frontend id, which never contains `#`.
+    pub fn start_internal(&self) -> JobGuard<'_> {
+        loop {
+            let n = self.next_internal.fetch_add(1, Ordering::Relaxed);
+            if let Ok(guard) = self.register(format!("#{n}")) {
+                return guard;
+            }
+        }
+    }
+
+    fn register(&self, id: String) -> Result<JobGuard<'_>, AppError> {
         let mut slots = self.slots();
         expire_tombstones(&mut slots, Instant::now());
         let token = CancellationToken::new();
-        match slots.get(id) {
+        match slots.get(&id) {
             Some(Slot::Running(_)) => {
                 return Err(AppError::invalid_argument(format!(
                     "job {id} is already running"
@@ -61,10 +83,13 @@ impl JobRegistry {
             Some(Slot::Cancelled(_)) => token.cancel(),
             None => {}
         }
-        slots.insert(id.to_owned(), Slot::Running(token.clone()));
+        if self.closed.load(Ordering::SeqCst) {
+            token.cancel();
+        }
+        slots.insert(id.clone(), Slot::Running(token.clone()));
         Ok(JobGuard {
             registry: self,
-            id: id.to_owned(),
+            id,
             token,
         })
     }
@@ -84,9 +109,11 @@ impl JobRegistry {
         Ok(())
     }
 
-    /// Cancels every running job, for app exit.
-    pub fn cancel_all(&self) {
-        for slot in self.slots().values() {
+    /// Cancels every running job, and every job that starts from now on, for app exit.
+    pub fn close(&self) {
+        let slots = self.slots();
+        self.closed.store(true, Ordering::SeqCst);
+        for slot in slots.values() {
             if let Slot::Running(token) = slot {
                 token.cancel();
             }
@@ -187,15 +214,35 @@ mod tests {
     }
 
     #[test]
-    fn cancel_all_cancels_every_running_job_and_waits_for_them() {
+    fn close_cancels_every_running_job_and_waits_for_them() {
         let jobs = JobRegistry::default();
         let a = jobs.start("a").unwrap();
-        let b = jobs.start("b").unwrap();
-        jobs.cancel_all();
+        let b = jobs.start_internal();
+        jobs.close();
         assert!(a.token.is_cancelled() && b.token.is_cancelled());
         assert!(!jobs.wait_until_idle(Duration::from_millis(50)));
         drop((a, b));
         assert!(jobs.wait_until_idle(Duration::from_millis(50)));
+    }
+
+    #[test]
+    fn a_job_started_after_close_starts_cancelled() {
+        let jobs = JobRegistry::default();
+        jobs.close();
+        assert!(jobs.start("late").unwrap().token.is_cancelled());
+        assert!(jobs.start_internal().token.is_cancelled());
+    }
+
+    #[test]
+    fn internal_jobs_are_registered_with_ids_the_frontend_cannot_use() {
+        let jobs = JobRegistry::default();
+        let a = jobs.start_internal();
+        let b = jobs.start_internal();
+        assert_eq!(jobs.running(), 2);
+        assert_ne!(a.id, b.id);
+        assert!(jobs.cancel(&a.id).is_err(), "the frontend cannot name it");
+        drop((a, b));
+        assert_eq!(jobs.running(), 0);
     }
 
     #[test]

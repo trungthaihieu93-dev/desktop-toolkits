@@ -1,105 +1,24 @@
 //! Commands for the MP3 splitter.
 
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::SystemTime;
-
 use media_core::{
-    AudioInfo, AudioInput, CancellationToken, Ffmpeg, Peaks, SilenceOptions, SilenceSpan,
-    SplitPlan, SplitProgress, SplitStatus, build_plan, compute_peaks as media_peaks,
-    detect_silence as media_silence, equal_part_markers, execute_split as media_execute,
-    interval_markers, markers_from_silence, probe,
+    AudioInfo, CancellationToken, Ffmpeg, Peaks, SilenceOptions, SilenceSpan, SplitPlan,
+    SplitProgress, build_plan, compute_peaks as media_peaks, detect_silence as media_silence,
+    equal_part_markers, execute_split as media_execute, interval_markers, markers_from_silence,
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
-use crate::engine::Engine;
-use crate::error::{AppError, ErrorCode};
+use super::media_cache::MediaCache;
+use super::{
+    SplitResult, allow_playback, audio_source, check_confirmed, existing_dir, existing_file,
+    file_name, split_result,
+};
+use crate::engine::{Engine, EngineKind};
+use crate::error::AppError;
 use crate::jobs::JobRegistry;
 
 const PEAK_COUNT_RANGE: std::ops::RangeInclusive<u32> = 100..=20_000;
-const CACHE_LIMIT: usize = 16;
-
-/// Probed details per file, reused while the file is unchanged, so plan previews stay fast.
-#[derive(Default)]
-pub struct AudioCache {
-    entries: Mutex<HashMap<PathBuf, (Fingerprint, AudioInfo)>>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Fingerprint {
-    len: u64,
-    modified: Option<SystemTime>,
-}
-
-fn fingerprint(path: &Path) -> Result<Fingerprint, AppError> {
-    let meta = std::fs::metadata(path)
-        .map_err(|_| AppError::new(ErrorCode::FileNotFound, "The file was not found."))?;
-    Ok(Fingerprint {
-        len: meta.len(),
-        modified: meta.modified().ok(),
-    })
-}
-
-impl AudioCache {
-    pub async fn info(&self, ff: &Ffmpeg, path: &Path) -> Result<AudioInfo, AppError> {
-        let current = fingerprint(path)?;
-        if let Some((seen, info)) = self.lock().get(path)
-            && *seen == current
-        {
-            return Ok(info.clone());
-        }
-        let info = probe(ff, path, &CancellationToken::new()).await?;
-        let mut entries = self.lock();
-        if entries.len() >= CACHE_LIMIT {
-            entries.clear();
-        }
-        entries.insert(path.to_path_buf(), (current, info.clone()));
-        Ok(info)
-    }
-
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<PathBuf, (Fingerprint, AudioInfo)>> {
-        self.entries.lock().unwrap_or_else(|p| p.into_inner())
-    }
-}
-
-fn existing_file(path: &str) -> Result<PathBuf, AppError> {
-    let path = PathBuf::from(path);
-    if !path.is_absolute() {
-        return Err(AppError::invalid_argument("the file path must be absolute"));
-    }
-    if !path.is_file() {
-        return Err(AppError::new(
-            ErrorCode::FileNotFound,
-            "The file was not found.",
-        ));
-    }
-    Ok(path)
-}
-
-fn existing_dir(path: &str) -> Result<PathBuf, AppError> {
-    let path = PathBuf::from(path);
-    if !path.is_absolute() {
-        return Err(AppError::invalid_argument(
-            "the output folder path must be absolute",
-        ));
-    }
-    if !path.is_dir() {
-        return Err(AppError::new(
-            ErrorCode::FolderNotWritable,
-            "The output folder does not exist.",
-        ));
-    }
-    Ok(path)
-}
-
-fn file_name(path: &Path) -> String {
-    path.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default()
-}
 
 // ---------------------------------------------------------------------------------------------
 // Probe and peaks
@@ -108,43 +27,42 @@ fn file_name(path: &Path) -> String {
 pub async fn probe_audio(
     app: AppHandle,
     engine: State<'_, Engine>,
-    cache: State<'_, AudioCache>,
+    cache: State<'_, MediaCache>,
+    jobs: State<'_, JobRegistry>,
     path: String,
 ) -> Result<AudioInfo, AppError> {
+    let job = jobs.start_internal();
     let path = existing_file(&path)?;
-    let ff = engine.ffmpeg().await?;
-    let info = cache.info(&ff, &path).await?;
+    let ff = engine.ffmpeg(EngineKind::Audio).await?;
+    let info = cache.info(&ff, &path, &job.token).await?;
     // Let the webview play this file, and only files the user opened.
-    app.asset_protocol_scope().allow_file(&path).map_err(|e| {
-        AppError::new(
-            ErrorCode::Internal,
-            format!("playback could not be enabled: {e}"),
-        )
-    })?;
+    allow_playback(&app, &path)?;
     Ok(info)
 }
 
+/// Waveform peaks of the MP3 at `path`, or, with `audio_stream`, of that audio stream of a file
+/// the video tools probed. Shared by every tool with a waveform.
 #[tauri::command]
 pub async fn compute_peaks(
     engine: State<'_, Engine>,
-    cache: State<'_, AudioCache>,
+    cache: State<'_, MediaCache>,
     jobs: State<'_, JobRegistry>,
     job_id: String,
     path: String,
     peak_count: u32,
+    audio_stream: Option<usize>,
 ) -> Result<Peaks, AppError> {
     let job = jobs.start(&job_id)?;
     if !PEAK_COUNT_RANGE.contains(&peak_count) {
         return Err(AppError::invalid_argument("the peak count is out of range"));
     }
     let path = existing_file(&path)?;
-    let ff = engine.ffmpeg().await?;
-    let info = cache.info(&ff, &path).await?;
+    let source = audio_source(&engine, &cache, &path, audio_stream, &job.token).await?;
     Ok(media_peaks(
-        &ff,
+        &source.ff,
         &path,
-        &AudioInput::mp3(),
-        info.duration_secs,
+        &source.input,
+        source.duration_secs,
         peak_count as usize,
         &job.token,
     )
@@ -162,29 +80,32 @@ pub struct SilenceResult {
     pub markers: Vec<f64>,
 }
 
+/// Silent spans and suggested markers in the MP3 at `path`, or, with `audio_stream`, in that
+/// audio stream of a file the video tools probed. Times are in FFmpeg's seek coordinates, the
+/// same as a video's frame table.
 #[tauri::command]
 pub async fn detect_silence(
     engine: State<'_, Engine>,
-    cache: State<'_, AudioCache>,
+    cache: State<'_, MediaCache>,
     jobs: State<'_, JobRegistry>,
     job_id: String,
     path: String,
     options: SilenceOptions,
+    audio_stream: Option<usize>,
 ) -> Result<SilenceResult, AppError> {
     let job = jobs.start(&job_id)?;
     let path = existing_file(&path)?;
-    let ff = engine.ffmpeg().await?;
-    let info = cache.info(&ff, &path).await?;
+    let source = audio_source(&engine, &cache, &path, audio_stream, &job.token).await?;
     let spans = media_silence(
-        &ff,
+        &source.ff,
         &path,
-        &AudioInput::mp3(),
+        &source.input,
         options,
-        info.duration_secs,
+        source.duration_secs,
         &job.token,
     )
     .await?;
-    let markers = markers_from_silence(&spans, info.duration_secs, info.frame_duration_secs());
+    let markers = markers_from_silence(&spans, source.duration_secs, source.frame_secs);
     Ok(SilenceResult { spans, markers })
 }
 
@@ -211,6 +132,7 @@ pub fn markers_for(duration_secs: f64, request: MarkerRequest) -> Result<Vec<f64
     })
 }
 
+/// Interval or equal-part markers in seconds over `duration_secs`, for any tool.
 #[tauri::command]
 pub fn generate_markers(duration_secs: f64, request: MarkerRequest) -> Result<Vec<f64>, AppError> {
     markers_for(duration_secs, request)
@@ -265,12 +187,13 @@ impl From<&SplitPlan> for PlanView {
 
 async fn plan_for(
     ff: &Ffmpeg,
-    cache: &AudioCache,
+    cache: &MediaCache,
     request: &PlanRequest,
+    cancel: &CancellationToken,
 ) -> Result<SplitPlan, AppError> {
     let input = existing_file(&request.path)?;
     let output_dir = existing_dir(&request.output_dir)?;
-    let info = cache.info(ff, &input).await?;
+    let info = cache.info(ff, &input, cancel).await?;
     Ok(build_plan(
         &info,
         &request.markers,
@@ -282,11 +205,15 @@ async fn plan_for(
 #[tauri::command]
 pub async fn build_split_plan(
     engine: State<'_, Engine>,
-    cache: State<'_, AudioCache>,
+    cache: State<'_, MediaCache>,
+    jobs: State<'_, JobRegistry>,
     request: PlanRequest,
 ) -> Result<PlanView, AppError> {
-    let ff = engine.ffmpeg().await?;
-    Ok(PlanView::from(&plan_for(&ff, &cache, &request).await?))
+    let job = jobs.start_internal();
+    let ff = engine.ffmpeg(EngineKind::Audio).await?;
+    Ok(PlanView::from(
+        &plan_for(&ff, &cache, &request, &job.token).await?,
+    ))
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -298,82 +225,34 @@ pub struct SplitRequest {
     pub confirmed_overwrites: Vec<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum SplitResultStatus {
-    Completed,
-    Cancelled,
-    Failed,
-    /// Nothing was written: these existing files were not confirmed for replacement.
-    Conflicts,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SplitResult {
-    pub status: SplitResultStatus,
-    pub written: Vec<String>,
-    pub conflicts: Vec<String>,
-    pub error: Option<AppError>,
-}
-
 /// Builds the plan again in Rust (never trusting one from the webview) and runs it. Existing
 /// files are replaced only if the user confirmed their names; any other conflict writes nothing.
 pub async fn run_split(
     ff: &Ffmpeg,
-    cache: &AudioCache,
+    cache: &MediaCache,
     token: &CancellationToken,
     request: &SplitRequest,
     on_progress: impl FnMut(&SplitProgress),
 ) -> Result<SplitResult, AppError> {
-    let plan = plan_for(ff, cache, &request.plan).await?;
-    let confirmed: HashSet<&str> = request
-        .confirmed_overwrites
-        .iter()
-        .map(String::as_str)
-        .collect();
-    let conflicts: Vec<String> = plan.conflicts.iter().map(|p| file_name(p)).collect();
-    if conflicts
-        .iter()
-        .any(|name| !confirmed.contains(name.as_str()))
-    {
-        return Ok(SplitResult {
-            status: SplitResultStatus::Conflicts,
-            written: Vec::new(),
-            conflicts,
-            error: None,
-        });
+    let plan = plan_for(ff, cache, &request.plan, token).await?;
+    if let Err(conflicts) = check_confirmed(&plan.conflicts, &request.confirmed_overwrites) {
+        return Ok(conflicts);
     }
     let outcome = media_execute(ff, &plan, &plan.conflicts, token, on_progress).await;
-    let written = outcome
-        .written
-        .iter()
-        .map(|p| p.display().to_string())
-        .collect();
-    let (status, error) = match outcome.status {
-        SplitStatus::Completed => (SplitResultStatus::Completed, None),
-        SplitStatus::Cancelled => (SplitResultStatus::Cancelled, None),
-        SplitStatus::Failed(e) => (SplitResultStatus::Failed, Some(AppError::from(e))),
-    };
-    Ok(SplitResult {
-        status,
-        written,
-        conflicts: Vec::new(),
-        error,
-    })
+    Ok(split_result(outcome))
 }
 
 #[tauri::command]
 pub async fn execute_split(
     engine: State<'_, Engine>,
-    cache: State<'_, AudioCache>,
+    cache: State<'_, MediaCache>,
     jobs: State<'_, JobRegistry>,
     job_id: String,
     request: SplitRequest,
     on_progress: Channel<SplitProgress>,
 ) -> Result<SplitResult, AppError> {
     let job = jobs.start(&job_id)?;
-    let ff = engine.ffmpeg().await?;
+    let ff = engine.ffmpeg(EngineKind::Audio).await?;
     run_split(&ff, &cache, &job.token, &request, |p| {
         // A closed channel only means the window went away; the split itself carries on.
         let _ = on_progress.send(p.clone());
@@ -384,6 +263,9 @@ pub async fn execute_split(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands::SplitResultStatus;
+    use crate::error::ErrorCode;
+    use std::path::Path;
 
     fn ffmpeg() -> Option<Ffmpeg> {
         std::env::var_os("MEDIA_CORE_FFMPEG")
@@ -496,7 +378,7 @@ mod tests {
         );
         let err = run_split(
             &ff,
-            &AudioCache::default(),
+            &MediaCache::default(),
             &CancellationToken::new(),
             &req,
             |_| {},
@@ -513,7 +395,7 @@ mod tests {
         let req = request(fixture("long-30s-mono.mp3"), dir.path(), vec![45.0], &[]);
         let err = run_split(
             &ff,
-            &AudioCache::default(),
+            &MediaCache::default(),
             &CancellationToken::new(),
             &req,
             |_| {},
@@ -528,7 +410,7 @@ mod tests {
         let Some(ff) = ffmpeg() else { return };
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("part 2.mp3"), b"keep me").unwrap();
-        let cache = AudioCache::default();
+        let cache = MediaCache::default();
         let token = CancellationToken::new();
 
         let req = request(fixture("long-30s-mono.mp3"), dir.path(), vec![10.0], &[]);
@@ -568,10 +450,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("song.mp3");
         std::fs::copy(fixture("long-30s-mono.mp3"), &path).unwrap();
-        let cache = AudioCache::default();
-        let first = cache.info(&ff, &path).await.unwrap();
+        let cache = MediaCache::default();
+        let token = CancellationToken::new();
+        let first = cache.info(&ff, &path, &token).await.unwrap();
         std::fs::copy(fixture("three-tones.mp3"), &path).unwrap();
-        let second = cache.info(&ff, &path).await.unwrap();
+        let second = cache.info(&ff, &path, &token).await.unwrap();
         assert_ne!(first.frame_count, second.frame_count);
     }
 }
