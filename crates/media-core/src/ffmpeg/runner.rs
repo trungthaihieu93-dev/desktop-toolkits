@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::process::{ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -23,6 +23,8 @@ pub(crate) enum StdinMode {
     /// No stdin; cancellation kills the process. Pass `-nostdin` with this mode.
     Null,
     /// Piped stdin; cancellation writes `q` so FFmpeg finishes its output, then kills on timeout.
+    /// Never pass `-nostdin` with this mode: FFmpeg would ignore `q` and every cancel would wait
+    /// the whole [`GRACEFUL_STOP`].
     Piped,
 }
 
@@ -134,6 +136,11 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
+    let args: Vec<OsString> = args.into_iter().map(|a| a.as_ref().to_owned()).collect();
+    debug_assert!(
+        stdin == StdinMode::Null || !args.iter().any(|a| a == "-nostdin"),
+        "a run with piped stdin must let FFmpeg read `q`: {args:?}"
+    );
     let mut cmd = ff.command(args);
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.stdin(match stdin {

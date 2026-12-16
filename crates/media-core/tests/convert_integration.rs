@@ -7,7 +7,9 @@
 mod support;
 
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
+use media_core::ffmpeg::GRACEFUL_STOP;
 use media_core::{
     AudioFormat, Availability, CancellationToken, Container, ConversionRequest, Ffmpeg, MediaError,
     MediaInfo, Quality, Resolution, Target, VideoCodec, VideoFormat, create_preview_copy,
@@ -299,6 +301,60 @@ async fn cancelling_leaves_nothing_behind() {
     cancel.cancel();
     let result = execute_conversion(&ff, &plan, false, &cancel, |_| {}).await;
     assert!(matches!(result, Err(MediaError::Cancelled)));
+    assert_eq!(std::fs::read_dir(out.path()).unwrap().count(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancelled_conversion_finishes_without_waiting_to_be_killed() {
+    let Some(ff) = video_ffmpeg() else { return };
+    let work = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    // Quick to make, and slow enough to encode as VP9 that the cancel lands mid-run.
+    let input = work.path().join("long.mkv");
+    make_media(
+        &ff,
+        &[
+            "-filter_complex",
+            "testsrc2=s=1280x720:r=25:d=20[v]",
+            "-map",
+            "[v]",
+            "-c:v",
+            "mjpeg",
+            input.to_str().unwrap(),
+        ],
+    );
+    let info = probe(&ff, &input).await;
+    let plan = plan_conversion(
+        &info,
+        None,
+        &ConversionRequest {
+            target: Target::Video {
+                format: VideoFormat::Webm,
+                codec: VideoCodec::Vp9,
+                resolution: Resolution::Source,
+                quality: Quality::High,
+                audio: None,
+            },
+            output_dir: out.path().to_path_buf(),
+            file_stem: String::new(),
+        },
+    )
+    .unwrap();
+    let cancel = CancellationToken::new();
+    let mut cancelled_at = None;
+    let result = execute_conversion(&ff, &plan, false, &cancel, |fraction| {
+        if fraction > 0.0 && cancelled_at.is_none() {
+            cancel.cancel();
+            cancelled_at = Some(Instant::now());
+        }
+    })
+    .await;
+    assert!(matches!(result, Err(MediaError::Cancelled)), "{result:?}");
+    // FFmpeg read `q` and stopped; it was not left to be killed after the graceful wait.
+    let waited = cancelled_at
+        .expect("the conversion reported progress")
+        .elapsed();
+    assert!(waited < GRACEFUL_STOP, "the cancel took {waited:?}");
     assert_eq!(std::fs::read_dir(out.path()).unwrap().count(), 0);
 }
 

@@ -247,7 +247,8 @@ fn choose_encoder(
 
 /// The FFmpeg arguments that write `plan` to `dest`.
 fn conversion_args(plan: &ConversionPlan, dest: &Path) -> Vec<OsString> {
-    let mut args: Vec<String> = ["-hide_banner", "-nostdin", "-nostats", "-loglevel", "error"]
+    // No `-nostdin`: the run's stdin is piped so that a cancel can ask FFmpeg to finish with `q`.
+    let mut args: Vec<String> = ["-hide_banner", "-nostats", "-loglevel", "error"]
         .map(String::from)
         .to_vec();
     args.extend(["-progress".into(), "pipe:1".into()]);
@@ -414,7 +415,8 @@ pub async fn create_preview_copy(
         .map(|s| sanitize_stem(&s.to_string_lossy()))
         .unwrap_or_else(|| "video".into());
     let dest = dir.join(format!("{stem} preview {}.webm", std::process::id()));
-    let mut args: Vec<String> = ["-hide_banner", "-nostdin", "-nostats", "-loglevel", "error"]
+    // No `-nostdin`, as for conversions: a cancel asks FFmpeg to finish with `q`.
+    let mut args: Vec<String> = ["-hide_banner", "-nostats", "-loglevel", "error"]
         .map(String::from)
         .to_vec();
     args.extend([
@@ -589,6 +591,8 @@ mod tests {
         .unwrap();
         let args = joined(&plan);
         assert!(args.contains("-map 0:0 -map 0:a? -c copy"), "{args}");
+        // FFmpeg reads `q` from stdin when the conversion is cancelled.
+        assert!(!args.contains("-nostdin"), "{args}");
         assert!(
             args.contains("-movflags +faststart") && args.ends_with("-f mp4 out.part"),
             "{args}"

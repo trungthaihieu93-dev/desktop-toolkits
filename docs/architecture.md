@@ -127,8 +127,9 @@ fails with `timedOut`.
 1. The frontend creates an id (`newJobId`) and calls the command with it.
 2. The command registers the id before its first await. If `cancel_job` arrived first, a
    short-lived tombstone makes the job start already cancelled.
-3. Cancellation reaches media-core through a token. A split asks FFmpeg to finish with `q`, then
-   kills it after a timeout; other jobs kill FFmpeg directly. Code waits for the process to exit
+3. Cancellation reaches media-core through a token. Splits, conversions and preview copies ask
+   FFmpeg to finish with `q` on its piped stdin (so they never pass `-nostdin`), then kill it after
+   a timeout; other jobs kill FFmpeg directly. Code waits for the process to exit
    before touching its files.
 4. The job leaves the registry however it ends. On app exit every job is cancelled, and jobs that
    start from then on start cancelled. The app waits up to five seconds, longer than the three

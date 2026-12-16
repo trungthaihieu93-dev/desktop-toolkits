@@ -166,9 +166,9 @@ fn part_args(
     // keyframe and the B-frames before it. A frame count is exact: in a closed group of pictures,
     // every frame shown before the next part's keyframe is decoded before it.
     let frames = (segment.end_frame - segment.start_frame).to_string();
+    // No `-nostdin`: the run's stdin is piped so that a cancel can ask FFmpeg to finish with `q`.
     let mut args: Vec<String> = [
         "-hide_banner",
-        "-nostdin",
         "-nostats",
         "-loglevel",
         "error",
@@ -320,6 +320,8 @@ mod tests {
             "{args}"
         );
         assert!(!args.contains("-copyts"));
+        // FFmpeg reads `q` from stdin when the split is cancelled.
+        assert!(!args.contains("-nostdin"), "{args}");
         // The last part runs to the end.
         let args = joined(&part_args(
             &p,
