@@ -244,6 +244,24 @@ describe("late results", () => {
     expect(s.fileProblem?.path).toBe("D:\\notes.mkv");
   });
 
+  it("still takes the open file's remux offers and fits when the next file cannot be read", () => {
+    const s = run([
+      ...open(clip),
+      { type: "encodersChecking", request: 1 },
+      { type: "encodersChecked", request: 1, support: working },
+      { type: "fileLoading", session: 2, path: "D:\\notes.mkv" },
+      { type: "fileFailed", session: 2, problem: { error: notMedia, path: "D:\\notes.mkv" } },
+      // The open file's checks answer after the failure.
+      { type: "remuxChecked", session: 1, offers: [{ container: "mp4", leftOut: [] }] },
+      { type: "fitChecked", session: 1, request: 1, codec: "h264", fit: { kind: "fits" } },
+    ]);
+    expect(s.info).toBe(clip);
+    expect(s.session).toBe(1);
+    expect(s.remux).toEqual([{ container: "mp4", leftOut: [] }]);
+    expect(s.fits).toEqual({ h264: { kind: "fits" } });
+    expect(s.fileProblem?.path).toBe("D:\\notes.mkv");
+  });
+
   it("keeps the user's format when the encoder check finishes after it was chosen", () => {
     const s = run([
       ...open(clip),

@@ -465,6 +465,41 @@ describe("Video splitter: opening files", () => {
     expect(calls.filter((c) => c.cmd === "frame_table")).toHaveLength(1);
   });
 
+  it("keeps the open file working when another file fails to open meanwhile", async () => {
+    let finishTable: (bytes: ArrayBuffer) => void = () => {};
+    let finishPeaks: (peaks: unknown) => void = () => {};
+    let next = talk.path;
+    const { calls, user } = setup({
+      "plugin:dialog|open": () => next,
+      probe_media: (args) => {
+        if (args.path !== talk.path) throw { code: "notMedia", message: "m", detail: null };
+        return talk;
+      },
+      frame_table: () => new Promise<ArrayBuffer>((resolve) => (finishTable = resolve)),
+      compute_peaks: () => new Promise((resolve) => (finishPeaks = resolve)),
+    });
+    await user.click(screen.getByRole("button", { name: "Open a video file, or drop one here" }));
+    await screen.findByText(/Building the timeline/);
+
+    next = "D:\\notes.mp4";
+    await user.click(screen.getByRole("button", { name: "Open file…" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can't read this file as video");
+
+    // The open file's timeline and waveform arrive after the failure, and are used.
+    await act(async () => {
+      finishTable(tableBytes(TALK_FRAMES));
+      finishPeaks({ peaks: [0.2, 0.8, 0.4], secondsPerPeak: 600, startSecs: 0 });
+    });
+    await screen.findByRole("slider", { name: "Playhead" });
+    await videoPlays();
+    await waitFor(() => expect(waveform.callbacks).not.toBeNull());
+    expect(calls.some((c) => c.cmd === "cancel_job")).toBe(false);
+    showSpan(0, 1_800);
+    await addMarkerAt(user, 300);
+    await waitFor(() => expect(planRequests(calls).at(-1)?.markers).toEqual([300]));
+    expect(screen.getByRole("region", { name: "File details" })).toHaveTextContent("talk.mkv");
+  });
+
   it("closes the file when building its timeline is cancelled", async () => {
     let jobId: unknown;
     const { calls, user } = setup({

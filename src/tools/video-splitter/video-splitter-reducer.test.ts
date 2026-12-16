@@ -83,19 +83,81 @@ describe("video splitter reducer: files", () => {
     expect(s.loadingPath).toBeNull();
   });
 
-  it("ignores results for an earlier file", () => {
+  it("ignores results for an earlier file once another has loaded", () => {
+    const next = { ...info, path: "D:\\b.mp4" };
     const s = run(
       [
-        { type: "fileLoading", session: 2, path: "D:\\b.mp4" },
+        { type: "fileLoading", session: 2, path: next.path },
         { type: "fileLoaded", session: 1, info: { ...info, path: "D:\\stale.mp4" } },
+        { type: "fileLoaded", session: 2, info: next },
         { type: "tableLoaded", session: 1, table: { ...table } },
         { type: "peaksLoaded", session: 1, peaks: { peaks: [1], secondsPerPeak: 1, startSecs: 0 } },
       ],
       ready(),
     );
-    expect(s.info).toBe(info);
-    expect(s.table).toBe(table);
+    expect(s.info).toBe(next);
+    expect(s.session).toBe(2);
+    expect(s.table).toBeNull();
     expect(s.peaks).toBeNull();
+  });
+
+  it("keeps the open file working while another is opened and fails", () => {
+    const peaks = { peaks: [0.5], secondsPerPeak: 1, startSecs: 0 };
+    const opening = run([
+      { type: "fileLoading", session: 1, path: info.path },
+      { type: "fileLoaded", session: 1, info },
+      { type: "tableStarted", session: 1, jobId: "frames-1" },
+    ]);
+    const notMedia = { code: "notMedia" as const, message: "m", detail: null };
+    const s = run(
+      [
+        { type: "fileLoading", session: 2, path: "D:\\b.mp4" },
+        {
+          type: "fileFailed",
+          session: 2,
+          problem: { kind: "error", error: notMedia, path: "D:\\b.mp4" },
+        },
+        // The open file's timeline and waveform arrive after the failure.
+        { type: "tableLoaded", session: 1, table },
+        { type: "peaksLoaded", session: 1, peaks },
+        { type: "markerAdded", frame: 100 },
+      ],
+      opening,
+    );
+    expect(s.info).toBe(info);
+    expect(s.session).toBe(1);
+    expect(s.table).toBe(table);
+    expect(s.tableJobId).toBeNull();
+    expect(s.peaks).toBe(peaks);
+    expect(s.markers.map((m) => m.frame)).toEqual([100]);
+    expect(s.fileProblem).toMatchObject({ kind: "error", path: "D:\\b.mp4" });
+    expect(s.loadingPath).toBeNull();
+  });
+
+  it("drops the answer for a file whose opening was superseded or closed", () => {
+    const next = { ...info, path: "D:\\b.mp4" };
+    const superseded = run(
+      [
+        { type: "fileLoading", session: 2, path: next.path },
+        { type: "fileLoading", session: 3, path: "D:\\c.mp4" },
+        { type: "fileFailed", session: 2, problem: { kind: "noVideo", path: next.path } },
+        { type: "fileLoaded", session: 2, info: next },
+      ],
+      ready(),
+    );
+    expect(superseded.info).toBe(info);
+    expect(superseded.fileProblem).toBeNull();
+    expect(superseded.loadingPath).toBe("D:\\c.mp4");
+    const closed = run(
+      [
+        { type: "fileLoading", session: 2, path: next.path },
+        { type: "fileClosed" },
+        { type: "fileFailed", session: 2, problem: { kind: "noVideo", path: next.path } },
+      ],
+      ready(),
+    );
+    expect(closed.info).toBeNull();
+    expect(closed.fileProblem).toBeNull();
   });
 
   it("follows the frame table's progress for its own job only", () => {

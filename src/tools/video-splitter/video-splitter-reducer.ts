@@ -66,8 +66,12 @@ export type RunState =
   | { kind: "finished"; result: SplitResult };
 
 export interface VideoSplitterState {
-  /** Increases with every file opened; results for an earlier session are ignored. */
+  /** The open file's session: increases with every file opened, and results for an earlier
+   *  session are ignored. */
   session: number;
+  /** The session of the file being opened. The open file keeps its session, and its results,
+   *  until this one has loaded; if it fails, the open file carries on. */
+  loadingSession: number;
   info: MediaInfo | null;
   loadingPath: string | null;
   fileProblem: FileProblem | null;
@@ -112,6 +116,7 @@ export const DEFAULT_TEMPLATE = "{name} - {index:02}";
 
 export const initialState: VideoSplitterState = {
   session: 0,
+  loadingSession: 0,
   info: null,
   loadingPath: null,
   fileProblem: null,
@@ -257,17 +262,18 @@ export function reducer(state: VideoSplitterState, action: Action): VideoSplitte
     case "fileLoading":
       return {
         ...state,
-        session: action.session,
+        loadingSession: action.session,
         loadingPath: action.path,
         fileProblem: null,
         notice: null,
       };
 
     case "fileLoaded":
-      if (action.session !== state.session) return state;
+      if (action.session !== state.loadingSession) return state;
       return {
         ...initialState,
-        session: state.session,
+        session: action.session,
+        loadingSession: action.session,
         nextMarkerId: state.nextMarkerId,
         markersRevision: state.markersRevision + 1,
         mode: state.mode,
@@ -281,8 +287,8 @@ export function reducer(state: VideoSplitterState, action: Action): VideoSplitte
       };
 
     case "fileFailed":
-      // The previously open file, if any, stays open.
-      if (action.session !== state.session) return state;
+      // The previously open file, if any, stays open, and its results still arrive.
+      if (action.session !== state.loadingSession) return state;
       return { ...state, loadingPath: null, fileProblem: action.problem };
 
     case "fileClosed":
