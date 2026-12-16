@@ -45,4 +45,27 @@ describe("messageFor", () => {
     });
     expect(m.description).toBe("unknown token {genre}");
   });
+
+  it("explains the video tools' errors, with Rust's reason where it is specific", () => {
+    const library = messageFor({
+      code: "engineDependencyMissing",
+      message: "The media engine needs the system library libva.so.2.",
+      detail: "libva.so.2",
+    });
+    expect(library.description).toContain("libva.so.2");
+    expect(library.description).not.toContain("Reinstall");
+    const encoder = messageFor({
+      code: "encoderUnavailable",
+      message: "No H.264 encoder on this computer",
+      detail: null,
+    });
+    expect(encoder.description).toBe("No H.264 encoder on this computer");
+    const frames = messageFor({ code: "frameTableNotReady", message: "", detail: null });
+    expect(frames.title).toBe("The video is not ready");
+    for (const code of ["diskFull", "wouldOverwriteSource", "notMedia"] as const) {
+      expect(messageFor({ code, message: "", detail: null }).description.length).toBeGreaterThan(
+        10,
+      );
+    }
+  });
 });

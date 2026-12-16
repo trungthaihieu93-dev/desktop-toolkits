@@ -1,19 +1,44 @@
 import { Loader2 } from "lucide-react";
+import type { EngineKind } from "@/lib/ipc";
 import { groupByCategory, type ToolDefinition } from "@/tools/registry";
 import { EngineError } from "./engine-error";
+import { blockedReason, engineChecking } from "./engine-text";
 import { PageHeader } from "./page-header";
 import { hrefFor } from "./router";
-import type { EngineState } from "./use-engine-status";
+import { engineFor, stillWorking, type EngineStates } from "./use-engine-status";
 
 const cardClass =
   "flex flex-col items-start gap-1 rounded-lg border border-border bg-card p-4 text-left text-card-foreground";
 
-export function ToolCatalogue({ tools, engine }: { tools: ToolDefinition[]; engine: EngineState }) {
+export function ToolCatalogue({
+  tools,
+  engines,
+}: {
+  tools: ToolDefinition[];
+  engines: EngineStates;
+}) {
+  // One alert per unavailable engine that a listed tool needs, in registry order.
+  const needed = [...new Set(tools.map((t) => t.engine))].filter(
+    (e): e is EngineKind => e !== null,
+  );
   return (
     <>
       <PageHeader title="Catalogue" description="Small tools that each do one job." />
       <div className="flex flex-col gap-4 overflow-y-auto p-6">
-        {engine.kind === "unavailable" && <EngineError detail={engine.detail} />}
+        {needed.map((engine) => {
+          const state = engines[engine];
+          return (
+            state.kind === "unavailable" && (
+              <EngineError
+                key={engine}
+                engine={engine}
+                detail={state.detail}
+                missingLibrary={state.missingLibrary}
+                stillWorking={stillWorking(tools, engines, engine)}
+              />
+            )
+          );
+        })}
         {groupByCategory(tools).map((group) => (
           <section
             key={group.id}
@@ -36,22 +61,19 @@ export function ToolCatalogue({ tools, engine }: { tools: ToolDefinition[]; engi
                     <span className="text-muted-foreground">{tool.description}</span>
                   </>
                 );
-                const blocked = tool.needsEngine && engine.kind !== "available";
-                if (blocked) {
-                  const checking = engine.kind === "checking";
+                const engine = engineFor(engines, tool.engine);
+                if (tool.engine && engine.kind !== "available") {
                   return (
                     <div
                       key={tool.id}
                       aria-disabled="true"
-                      title={
-                        checking ? "Starting the media engine…" : "The media engine is unavailable"
-                      }
+                      title={blockedReason(tool.engine, engine) ?? undefined}
                       className={`${cardClass} cursor-not-allowed opacity-60`}
                     >
                       {body}
-                      {checking && (
+                      {engine.kind === "checking" && (
                         <Loader2
-                          aria-label="Starting the media engine"
+                          aria-label={engineChecking(tool.engine)}
                           className="size-4 animate-spin"
                         />
                       )}

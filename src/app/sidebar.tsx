@@ -1,8 +1,9 @@
 import { Info, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { groupByCategory, type ToolDefinition } from "@/tools/registry";
+import { blockedReason } from "./engine-text";
 import { hrefFor, type Route } from "./router";
-import type { EngineState } from "./use-engine-status";
+import { engineFor, type EngineStates } from "./use-engine-status";
 
 const itemClass =
   "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground hover:bg-muted";
@@ -12,11 +13,11 @@ const currentClass =
 interface SidebarProps {
   tools: ToolDefinition[];
   route: Route;
-  engine: EngineState;
+  engines: EngineStates;
   onAbout: () => void;
 }
 
-export function Sidebar({ tools, route, engine, onAbout }: SidebarProps) {
+export function Sidebar({ tools, route, engines, onAbout }: SidebarProps) {
   const atCatalogue = route.kind === "catalogue";
   return (
     <nav
@@ -40,12 +41,13 @@ export function Sidebar({ tools, route, engine, onAbout }: SidebarProps) {
           {group.tools.map((tool) => {
             const Icon = tool.icon;
             const current = route.kind === "tool" && route.toolId === tool.id;
-            if (tool.needsEngine && engine.kind === "unavailable") {
+            const engine = engineFor(engines, tool.engine);
+            if (tool.engine && engine.kind === "unavailable") {
               return (
                 <span
                   key={tool.id}
                   aria-disabled="true"
-                  title="The media engine is unavailable"
+                  title={blockedReason(tool.engine, engine) ?? undefined}
                   className={cn(
                     itemClass,
                     "cursor-not-allowed text-muted-foreground hover:bg-transparent",

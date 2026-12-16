@@ -5,12 +5,12 @@ import { useHashRoute } from "./router";
 import { Sidebar } from "./sidebar";
 import { ToolCatalogue } from "./tool-catalogue";
 import { ToolView } from "./tool-view";
-import { useEngineStatus } from "./use-engine-status";
+import { engineFor, stillWorking, useEngineStatus } from "./use-engine-status";
 
 /** The frame around every tool. It renders entirely from the tool registry. */
 export function AppShell({ tools = registryTools }: { tools?: ToolDefinition[] }) {
   const route = useHashRoute();
-  const engine = useEngineStatus();
+  const engines = useEngineStatus();
   const [aboutOpen, setAboutOpen] = useState(false);
   const tool = route.kind === "tool" ? tools.find((t) => t.id === route.toolId) : undefined;
 
@@ -19,14 +19,18 @@ export function AppShell({ tools = registryTools }: { tools?: ToolDefinition[] }
       <Sidebar
         tools={tools}
         route={tool ? route : { kind: "catalogue" }}
-        engine={engine}
+        engines={engines}
         onAbout={() => setAboutOpen(true)}
       />
       <main className="flex min-w-0 flex-1 flex-col">
         {tool ? (
-          <ToolView tool={tool} engine={engine} />
+          <ToolView
+            tool={tool}
+            engine={engineFor(engines, tool.engine)}
+            stillWorking={tool.engine ? stillWorking(tools, engines, tool.engine) : []}
+          />
         ) : (
-          <ToolCatalogue tools={tools} engine={engine} />
+          <ToolCatalogue tools={tools} engines={engines} />
         )}
       </main>
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />

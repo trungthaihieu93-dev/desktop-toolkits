@@ -23,9 +23,22 @@ const MESSAGES: Record<ErrorCode, ErrorMessage> = {
     description:
       "The FFmpeg component bundled with Desktop Toolkits could not be started. Reinstall the app.",
   },
+  engineDependencyMissing: {
+    title: "Video engine unavailable",
+    description:
+      "A system library the media engine needs is missing. Install it with your package manager, then restart Desktop Toolkits.",
+  },
   engineFailed: {
     title: "The split failed",
     description: "The media engine reported an error. The files written so far are listed.",
+  },
+  encoderUnavailable: {
+    title: "No suitable encoder",
+    description: "No encoder on this computer can write this. Choose WebM or a lossless cut.",
+  },
+  frameTableNotReady: {
+    title: "The video is not ready",
+    description: "The video's frames have not been read yet, or the file changed. Open it again.",
   },
   folderNotWritable: {
     title: "Folder is not writable",
@@ -68,12 +81,15 @@ const MESSAGES: Record<ErrorCode, ErrorMessage> = {
   },
 };
 
-/** Title and next step for an error. Validation errors carry their own specific description. */
+/** Title and next step for an error. Validation errors, a missing system library and an
+ *  unavailable encoder carry their own specific description. */
 export function messageFor(error: AppError): ErrorMessage {
   const base = MESSAGES[error.code] ?? MESSAGES.internal;
   const specific =
     error.code === "invalidTemplate" ||
     error.code === "invalidMarkers" ||
-    error.code === "invalidSettings";
+    error.code === "invalidSettings" ||
+    error.code === "engineDependencyMissing" ||
+    error.code === "encoderUnavailable";
   return specific ? { title: base.title, description: error.message } : base;
 }

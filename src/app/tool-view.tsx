@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import { Suspense } from "react";
 import type { ToolDefinition } from "@/tools/registry";
 import { EngineError } from "./engine-error";
+import { engineChecking } from "./engine-text";
 import { PageHeader } from "./page-header";
 import type { EngineState } from "./use-engine-status";
 
@@ -14,17 +15,30 @@ function Pending({ label }: { label: string }) {
   );
 }
 
-export function ToolView({ tool, engine }: { tool: ToolDefinition; engine: EngineState }) {
+interface ToolViewProps {
+  tool: ToolDefinition;
+  /** The state of the engine this tool needs. */
+  engine: EngineState;
+  /** Tools that use another engine and still work. */
+  stillWorking: string[];
+}
+
+export function ToolView({ tool, engine, stillWorking }: ToolViewProps) {
   const Tool = tool.component;
-  if (tool.needsEngine && engine.kind !== "available") {
+  if (tool.engine && engine.kind !== "available") {
     return (
       <>
         <PageHeader title={tool.title} description={tool.description} />
         {engine.kind === "checking" ? (
-          <Pending label="Starting the media engine…" />
+          <Pending label={`${engineChecking(tool.engine)}…`} />
         ) : (
           <div className="p-6">
-            <EngineError detail={engine.detail} />
+            <EngineError
+              engine={tool.engine}
+              detail={engine.detail}
+              missingLibrary={engine.missingLibrary}
+              stillWorking={stillWorking}
+            />
           </div>
         )}
       </>
